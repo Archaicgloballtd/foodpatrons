@@ -39,8 +39,8 @@ export default function MakeFoodFriends() {
     {
       bg: "bg-primary",
       badgeIcon: Users,
-      badgeLabel: "Make food friends",
-      title: "Best plates. Best rates. Best mates.",
+      badgeLabel: "Explore",
+      title: "Find restaurant deals and book tables in Dhaka.",
       description:
         "Compare deals, pick a spot everyone will love, and lock in a table in a couple of taps.",
       ctaHref: "/explore",

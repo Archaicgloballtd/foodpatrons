@@ -11,8 +11,8 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: "foodpatrons — Discover food & events around you",
-  description: "Discover food & events around you. Make food friends.",
+  title: "foodpatrons — Restaurant deals and table booking in Dhaka",
+  description: "Find restaurant deals and book tables in Dhaka.",
 };
 
 export default function RootLayout({

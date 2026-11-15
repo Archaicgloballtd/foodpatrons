@@ -27,8 +27,12 @@ function LoginPageInner() {
   const searchParams = useSearchParams();
   const referredByCode = searchParams.get("ref");
   const { user, profile, loading } = useSession();
-  const [mode, setMode] = useState<"signin" | "signup">(referredByCode ? "signup" : "signin");
-  const [accountType, setAccountType] = useState<AccountType>("customer");
+  const [mode, setMode] = useState<"signin" | "signup">(
+    referredByCode || searchParams.get("mode") === "signup" ? "signup" : "signin",
+  );
+  const [accountType, setAccountType] = useState<AccountType>(
+    searchParams.get("type") === "restaurant" ? "restaurant" : "customer",
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");

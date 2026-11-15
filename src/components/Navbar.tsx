@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MapPin, Search, ShieldCheck, Heart, Store, Menu, X } from "lucide-react";
+import { MapPin, Search, Heart, Store, Menu, X } from "lucide-react";
 import Logo from "./Logo";
 import NavProfileMenu from "./NavProfileMenu";
 import NotificationBell from "./NotificationBell";
@@ -86,19 +86,11 @@ export default function Navbar() {
             <Heart className="h-4 w-4" />
           </Link>
           <Link
-            href="/login"
+            href="/list-your-business"
             className="hidden items-center gap-1.5 rounded-full border border-border px-3.5 py-2 text-sm font-semibold text-foreground/80 hover:bg-muted lg:flex"
           >
             <Store className="h-4 w-4 text-primary" />
             List your business
-          </Link>
-          <Link
-            href="/admin"
-            aria-label="Admin"
-            title="Admin"
-            className="hidden h-9 w-9 items-center justify-center rounded-full text-foreground/40 hover:bg-muted hover:text-foreground/70 sm:flex"
-          >
-            <ShieldCheck className="h-4 w-4" />
           </Link>
           {!loading && user ? (
             <>
@@ -141,20 +133,12 @@ export default function Navbar() {
               </Link>
             ))}
             <Link
-              href="/login"
+              href="/list-your-business"
               onClick={() => setMenuOpen(false)}
               className="flex items-center gap-1.5 rounded-lg px-3 py-2.5 text-sm font-semibold text-foreground/80 hover:bg-muted"
             >
               <Store className="h-4 w-4 text-primary" />
               List your business
-            </Link>
-            <Link
-              href="/admin"
-              onClick={() => setMenuOpen(false)}
-              className="flex items-center gap-1.5 rounded-lg px-3 py-2.5 text-sm font-semibold text-foreground/80 hover:bg-muted"
-            >
-              <ShieldCheck className="h-4 w-4 text-primary" />
-              Admin
             </Link>
           </div>
         </div>

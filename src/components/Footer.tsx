@@ -21,10 +21,19 @@ export default function Footer({ adSlot }: { adSlot?: ReactNode }) {
       <div className="flex flex-col items-center gap-2">
         <LogoMark size={32} />
         <p className="font-semibold text-foreground">foodpatrons</p>
-        <p className="text-primary">make food friends</p>
+        <p className="text-primary">Find restaurant deals and book tables in Dhaka.</p>
       </div>
       <p className="mt-4">© {new Date().getFullYear()} foodpatrons. All rights reserved.</p>
-      <div className="mt-1 flex items-center justify-center gap-3 text-xs">
+      <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs">
+        <Link href="/about" className="text-muted-foreground underline hover:text-foreground">
+          About
+        </Link>
+        <Link href="/contact" className="text-muted-foreground underline hover:text-foreground">
+          Contact
+        </Link>
+        <Link href="/list-your-business" className="text-muted-foreground underline hover:text-foreground">
+          List your business
+        </Link>
         <Link href="/guides" className="text-muted-foreground underline hover:text-foreground">
           Guides
         </Link>
