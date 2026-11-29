@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { roughPinIds } from "@/lib/geo";
 
 export type Offer = {
   id: string;
@@ -29,6 +30,8 @@ export type Restaurant = {
   is_featured: boolean;
   tags: string[];
   offer: Offer | null;
+  /** True when the map pin is a stand-in, so no distance should be shown. Set on full lists only. */
+  rough_pin?: boolean;
 };
 
 const BASE_FIELDS =
@@ -73,8 +76,11 @@ export async function getRestaurants(): Promise<{
     error = retry.error;
   }
 
+  const restaurants = data?.map(mapRow) ?? [];
+  const rough = roughPinIds(restaurants);
+
   return {
-    restaurants: data?.map(mapRow) ?? [],
+    restaurants: restaurants.map((r) => ({ ...r, rough_pin: rough.has(r.id) })),
     error: error?.message ?? null,
   };
 }

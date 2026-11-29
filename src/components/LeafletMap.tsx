@@ -97,7 +97,7 @@ export default function LeafletMap({
 
         {restaurants.map((restaurant) => {
           const image = restaurant.cover_image_url ?? restaurant.image_url;
-          const distance = userLocation
+          const distance = userLocation && !restaurant.rough_pin
             ? distanceKm(userLocation, { lat: restaurant.latitude, lng: restaurant.longitude })
             : undefined;
 

@@ -1,0 +1,193 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { motion, useReducedMotion } from "motion/react";
+import { ArrowRight, MapPin, Tag } from "lucide-react";
+import { distanceKm, type Restaurant } from "@/lib/restaurants";
+import { formatDistance, watchGrantedLocation, type Coords } from "@/lib/geo";
+import { normalizeArea } from "@/lib/personalization";
+import CuisineArt from "./CuisineArt";
+
+const HOW_MANY = 6;
+// Beyond this, calling something "near you" would be misleading.
+const FAR_AWAY_KM = 30;
+
+export default function NearYou({
+  restaurants,
+  location,
+  onLocationFound,
+}: {
+  restaurants: Restaurant[];
+  location: Coords | null;
+  onLocationFound: (location: Coords) => void;
+}) {
+  const reduceMotion = useReducedMotion();
+  const [locating, setLocating] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  // Returning visitors who already allowed location see picks straight away.
+  useEffect(() => watchGrantedLocation(onLocationFound), [onLocationFound]);
+
+  const nearest = useMemo(() => {
+    if (!location) return [];
+    return restaurants
+      .flatMap((r) =>
+        r.latitude != null && r.longitude != null && !r.rough_pin
+          ? [{ restaurant: r, km: distanceKm(location, { lat: r.latitude, lng: r.longitude }) }]
+          : [],
+      )
+      .sort((a, b) => a.km - b.km)
+      .slice(0, HOW_MANY);
+  }, [restaurants, location]);
+
+  function locate() {
+    if (!navigator.geolocation) {
+      setFailed(true);
+      return;
+    }
+    setLocating(true);
+    setFailed(false);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocating(false);
+        onLocationFound({ lat: position.coords.latitude, lng: position.coords.longitude });
+      },
+      () => {
+        setLocating(false);
+        setFailed(true);
+      },
+      { timeout: 10000 },
+    );
+  }
+
+  const farAway = nearest.length > 0 && nearest[0].km > FAR_AWAY_KM;
+
+  return (
+    <section id="near-you" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-8 sm:px-6">
+      {!location || nearest.length === 0 ? (
+        <div className="flex flex-col items-center rounded-3xl border border-border bg-gradient-to-br from-orange-50 to-white px-5 py-7 text-center">
+          <motion.div
+            aria-hidden="true"
+            animate={reduceMotion ? undefined : { y: [0, -18, 0, -7, 0] }}
+            transition={{ duration: 1.1, repeat: Infinity, repeatDelay: 0.7, ease: "easeOut" }}
+            className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/40"
+          >
+            <MapPin className="h-7 w-7" />
+          </motion.div>
+          <h2 className="mt-4 text-xl font-extrabold text-foreground sm:text-2xl">What&apos;s good near you?</h2>
+          <p className="mt-1 max-w-md text-sm text-muted-foreground">
+            One tap and the closest places pop up right here. Your location is only used on your device to sort by
+            distance.
+          </p>
+          <motion.button
+            type="button"
+            onClick={locate}
+            disabled={locating}
+            animate={reduceMotion || locating ? undefined : { scale: [1, 1.07, 1] }}
+            transition={{ duration: 0.8, repeat: Infinity, repeatDelay: 1 }}
+            whileTap={{ scale: 0.92 }}
+            className="mt-4 rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground shadow-md hover:bg-primary/90 disabled:opacity-60"
+          >
+            {locating ? "Finding places near you…" : "Show restaurants near me"}
+          </motion.button>
+          {failed && (
+            <p role="alert" className="mt-3 max-w-md text-xs text-red-600">
+              We couldn&apos;t get your location. Allow location for this site in your browser, or{" "}
+              <Link href="/explore" className="font-semibold underline">
+                browse by area
+              </Link>{" "}
+              instead.
+            </p>
+          )}
+        </div>
+      ) : farAway ? (
+        <div className="rounded-3xl border border-border bg-card px-5 py-6 text-center">
+          <h2 className="text-lg font-bold text-foreground">We&apos;re not near you yet</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            The closest place we list is about {formatDistance(nearest[0].km)} away.
+          </p>
+          <Link href="/explore" className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">
+            Browse all restaurants
+          </Link>
+        </div>
+      ) : (
+        <div>
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-extrabold text-foreground sm:text-2xl">Closest to you right now</h2>
+              <p className="text-xs text-muted-foreground">
+                Straight-line distance. Places without an exact map pin are left out.
+              </p>
+            </div>
+            <Link
+              href="/explore"
+              className="flex shrink-0 items-center gap-1 text-sm font-semibold text-primary hover:underline"
+            >
+              See more
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {nearest.map(({ restaurant: r, km }, index) => {
+              const image = r.cover_image_url ?? r.image_url;
+              return (
+                // Each card pops in one after another with a springy overshoot.
+                <motion.div
+                  key={r.id}
+                  initial={reduceMotion ? false : { opacity: 0, scale: 0.4, y: 50 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 17, delay: index * 0.13 }}
+                  whileHover={reduceMotion ? undefined : { y: -5 }}
+                  whileTap={{ scale: 0.96 }}
+                  className="relative"
+                >
+                  {index === 0 && (
+                    <motion.span
+                      animate={reduceMotion ? undefined : { y: [0, -7, 0] }}
+                      transition={{ duration: 0.6, repeat: Infinity, repeatDelay: 0.9 }}
+                      className="absolute -top-2.5 left-3 z-10 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-secondary-foreground shadow"
+                    >
+                      👋 Closest to you
+                    </motion.span>
+                  )}
+                  <Link
+                    href={`/restaurant/${r.id}`}
+                    className={`flex h-full items-center gap-3 rounded-2xl border bg-card p-3 transition-colors hover:border-primary ${
+                      index === 0 ? "border-primary pt-4" : "border-border"
+                    }`}
+                  >
+                    <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-muted">
+                      {image ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- real restaurant photo, no domain allowlist for MVP
+                        <img src={image} alt={r.name} loading="lazy" className="h-full w-full object-cover" />
+                      ) : (
+                        <CuisineArt cuisine={r.cuisine} name={r.name} compact />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-foreground">{r.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {[r.cuisine, normalizeArea(r.area)].filter(Boolean).join(" · ")}
+                      </p>
+                      <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-accent-foreground">
+                        <MapPin className="h-3 w-3" />
+                        {formatDistance(km)}
+                      </p>
+                      {r.offer && (
+                        <p className="mt-1 flex items-center gap-1 truncate text-xs font-semibold text-secondary">
+                          <Tag className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{r.offer.title}</span>
+                        </p>
+                      )}
+                    </div>
+                  </Link>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

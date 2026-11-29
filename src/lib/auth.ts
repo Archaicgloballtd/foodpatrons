@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 
@@ -21,6 +21,7 @@ export function useSession() {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const userIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -57,6 +58,7 @@ export function useSession() {
 
     supabase.auth.getSession().then(({ data }) => {
       const currentUser = data.session?.user ?? null;
+      userIdRef.current = currentUser?.id ?? null;
       if (active) setUser(currentUser);
       loadProfile(currentUser);
     });
@@ -64,7 +66,13 @@ export function useSession() {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       const currentUser = session?.user ?? null;
       setUser(currentUser);
-      setLoading(true);
+      // Supabase fires this again on token renewal and when the tab regains
+      // focus. Only show a loading state when the person actually changes,
+      // otherwise signed-in pages blank out and lose what was on screen.
+      if ((currentUser?.id ?? null) !== userIdRef.current) {
+        userIdRef.current = currentUser?.id ?? null;
+        setLoading(true);
+      }
       loadProfile(currentUser);
     });
 

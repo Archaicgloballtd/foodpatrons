@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { getAdsForSlot } from "@/lib/ads";
 import type { Ad } from "@/lib/adSlots";
+import { HAS_ACCOUNT_KEY, PROMPT_SEEN_KEY, readFlag } from "@/lib/signupNudge";
 
 const SEEN_KEY = "fp_popup_seen";
 
@@ -23,6 +24,8 @@ export default function PopupAd() {
 
   useEffect(() => {
     if (sessionStorage.getItem(SEEN_KEY)) return;
+    // A first visit belongs to the sign-up pop-up; never stack two on top of each other.
+    if (!readFlag(HAS_ACCOUNT_KEY) && !readFlag(PROMPT_SEEN_KEY)) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 

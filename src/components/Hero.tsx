@@ -43,10 +43,8 @@ export default function Hero({
           lng: position.coords.longitude,
         });
         setLocationStatus("success");
-        // Explore auto-detects location on its own mount and sorts nearby —
-        // permission is already granted at this point so that second
-        // request resolves instantly with no new browser prompt.
-        router.push("/explore");
+        // The nearby picks pop in right below, so bring them into view.
+        document.getElementById("near-you")?.scrollIntoView({ behavior: "smooth", block: "start" });
       },
       () => setLocationStatus("error"),
       { timeout: 10000 },
@@ -150,8 +148,8 @@ export default function Hero({
             disabled={locationStatus === "loading"}
             className="flex flex-1 items-center justify-center gap-2 rounded-full border border-border bg-white px-5 py-3 text-sm font-semibold text-foreground transition-transform hover:bg-muted active:scale-95 disabled:opacity-60"
           >
-            <MapPin className="h-4 w-4 text-primary" />
-            {locationStatus === "loading" ? "Locating…" : "Use my location"}
+            <MapPin className="h-4 w-4 text-primary motion-safe:animate-bounce" />
+            {locationStatus === "loading" ? "Locating…" : "Restaurants near me"}
           </button>
           <Link
             href="/offers"
@@ -164,7 +162,7 @@ export default function Hero({
 
         {locationStatus === "success" && (
           <p className={`mt-2 text-xs font-semibold text-emerald-200 ${TEXT_SHADOW}`}>
-            Location found — taking you to restaurants near you…
+            Location found. Your nearest places are just below.
           </p>
         )}
         {locationStatus === "error" && (

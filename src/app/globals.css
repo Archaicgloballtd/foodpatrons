@@ -177,3 +177,27 @@
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
   animation: shimmer-sweep 1.6s ease-in-out infinite;
 }
+
+/* Pulsing glow that draws the eye to the sign-up button. */
+@keyframes signup-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 6px 1px rgba(249, 115, 22, 0.55),
+      0 0 0 0 rgba(249, 115, 22, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 18px 5px rgba(249, 115, 22, 0.75),
+      0 0 0 7px rgba(249, 115, 22, 0);
+  }
+}
+.signup-glow {
+  animation: signup-glow 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .signup-glow {
+    animation: none;
+    box-shadow: 0 0 10px 3px rgba(249, 115, 22, 0.6);
+  }
+}

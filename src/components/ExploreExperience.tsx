@@ -63,18 +63,18 @@ export default function ExploreExperience({
 
     const sorted = [...list];
 
+    // Places without a trustworthy pin sort after everything with a real distance.
+    const away = (r: Restaurant) =>
+      userLocation && r.latitude !== null && r.longitude !== null && !r.rough_pin
+        ? distanceKm(userLocation, { lat: r.latitude, lng: r.longitude })
+        : Number.MAX_VALUE;
+
     if (sortBy === "rating") {
       sorted.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
     } else if (sortBy === "name") {
       sorted.sort((a, b) => a.name.localeCompare(b.name));
     } else if (sortBy === "distance" && userLocation) {
-      sorted.sort((a, b) => {
-        if (a.latitude === null || a.longitude === null) return 1;
-        if (b.latitude === null || b.longitude === null) return -1;
-        const distA = distanceKm(userLocation, { lat: a.latitude, lng: a.longitude });
-        const distB = distanceKm(userLocation, { lat: b.latitude, lng: b.longitude });
-        return distA - distB;
-      });
+      sorted.sort((a, b) => away(a) - away(b));
     } else if (sortBy === "recommended") {
       // Admin-featured spots always lead, whatever category is selected.
       // Behind those, nearest-to-you wins once we know where "you" is —
@@ -82,12 +82,7 @@ export default function ExploreExperience({
       sorted.sort((a, b) => {
         const featuredDiff = (a.is_featured ? 0 : 1) - (b.is_featured ? 0 : 1);
         if (featuredDiff !== 0) return featuredDiff;
-        if (!userLocation) return 0;
-        if (a.latitude === null || a.longitude === null) return 1;
-        if (b.latitude === null || b.longitude === null) return -1;
-        const distA = distanceKm(userLocation, { lat: a.latitude, lng: a.longitude });
-        const distB = distanceKm(userLocation, { lat: b.latitude, lng: b.longitude });
-        return distA - distB;
+        return away(a) - away(b);
       });
     }
 
@@ -95,7 +90,7 @@ export default function ExploreExperience({
   }, [restaurants, category, userLocation, query, sortBy]);
 
   function getDistance(r: Restaurant): number | undefined {
-    if (!userLocation || r.latitude === null || r.longitude === null) return undefined;
+    if (!userLocation || r.latitude === null || r.longitude === null || r.rough_pin) return undefined;
     return distanceKm(userLocation, { lat: r.latitude, lng: r.longitude });
   }
 

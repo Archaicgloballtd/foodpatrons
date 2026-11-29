@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Poppins } from "next/font/google";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import AnalyticsTracker from "@/components/AnalyticsTracker";
+import SignupNudge from "@/components/SignupNudge";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -30,6 +31,7 @@ export default function RootLayout({
         {children}
         <MobileBottomNav />
         <AnalyticsTracker />
+        <SignupNudge />
       </body>
     </html>
   );
