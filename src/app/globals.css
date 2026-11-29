@@ -141,6 +141,25 @@
   html {
     @apply font-sans;
   }
+  /* Show a hand over anything clickable. Tailwind v4 leaves buttons with the
+     plain arrow, which hides what can be pressed. */
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  summary,
+  select,
+  label[for],
+  label:has(input[type="checkbox"], input[type="radio"]),
+  input:is([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="file"]) {
+    cursor: pointer;
+  }
+  /* ...and a "not allowed" sign over controls that are switched off. */
+  :is(button, input, select, textarea):disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
   /* Mobile Safari (and some Android browsers) auto-zoom the whole page on
      focus for any input/select/textarea under 16px — with no max-scale
      lock, that zoom sticks and makes every form look "broken" until the
