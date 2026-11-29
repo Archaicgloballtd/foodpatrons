@@ -6,14 +6,8 @@ import Link from "next/link";
 import { User as UserIcon, Settings, Heart, CalendarCheck, ShieldCheck, Store, LogOut, Award } from "lucide-react";
 import { signOut, useSession } from "@/lib/auth";
 import { tierForPoints } from "@/lib/membership";
-
-function initialsFor(name: string | null | undefined, email: string | null | undefined): string {
-  if (name && name.trim()) {
-    const parts = name.trim().split(/\s+/);
-    return (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase();
-  }
-  return (email?.[0] ?? "?").toUpperCase();
-}
+import { initialsFor, readProfileDetails } from "@/lib/profileDetails";
+import UserAvatar from "./UserAvatar";
 
 export default function NavProfileMenu() {
   const router = useRouter();
@@ -38,6 +32,7 @@ export default function NavProfileMenu() {
   }
 
   const initials = initialsFor(profile?.full_name, user.email);
+  const { avatarUrl } = readProfileDetails(user);
 
   return (
     <div className="relative" ref={ref}>
@@ -46,9 +41,9 @@ export default function NavProfileMenu() {
         onClick={() => setOpen((v) => !v)}
         aria-label="Account menu"
         aria-expanded={open}
-        className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground transition-transform hover:scale-105 active:scale-95"
+        className="flex rounded-full transition-transform hover:scale-105 active:scale-95"
       >
-        {initials}
+        <UserAvatar url={avatarUrl} initials={initials} className="h-9 w-9 text-sm" />
       </button>
 
       {open && (

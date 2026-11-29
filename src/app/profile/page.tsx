@@ -3,31 +3,20 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { User, Bell, BellRing, Heart, Trash2, LogOut, Store, ShieldCheck, Award, Gift, Copy, Check } from "lucide-react";
+import { User, Bell, BellRing, Heart, Trash2, LogOut, Store, ShieldCheck, Award, Gift, Copy, Check, MapPin } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import ProfileDetailsForm from "@/components/ProfileDetailsForm";
+import ProfilePhotoPicker from "@/components/ProfilePhotoPicker";
 import { signOut, useSession } from "@/lib/auth";
-import { supabase } from "@/lib/supabase";
+import { initialsFor, readProfileDetails } from "@/lib/profileDetails";
 import { tierForPoints, nextTier, POINTS_INFO } from "@/lib/membership";
 
 const SAVED_KEY = "fp_saved_restaurant_ids";
 
-function initialsFor(name: string | null | undefined, email: string | null | undefined): string {
-  if (name && name.trim()) {
-    const parts = name.trim().split(/\s+/);
-    return (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase();
-  }
-  return (email?.[0] ?? "?").toUpperCase();
-}
-
 export default function ProfilePage() {
   const router = useRouter();
   const { user, profile, loading } = useSession();
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState("");
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | "unsupported">("default");
   const [savedCount, setSavedCount] = useState(0);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -40,13 +29,6 @@ export default function ProfilePage() {
   }
 
   useEffect(() => {
-    if (!profile) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncing the edit form to freshly-loaded profile data, not derivable from render inputs
-    setFullName(profile.full_name ?? "");
-    setPhone(profile.phone ?? "");
-  }, [profile]);
-
-  useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reading browser-only APIs (Notification, localStorage) unavailable during server render
     setNotifPermission("Notification" in window ? Notification.permission : "unsupported");
     try {
@@ -56,24 +38,6 @@ export default function ProfilePage() {
       setSavedCount(0);
     }
   }, []);
-
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
-    if (!user) return;
-    setSaving(true);
-    setSaved(false);
-    setError("");
-    const { error } = await supabase
-      .from("profiles")
-      .update({ full_name: fullName || null, phone: phone || null })
-      .eq("id", user.id);
-    setSaving(false);
-    if (error) {
-      setError(error.message);
-      return;
-    }
-    setSaved(true);
-  }
 
   async function handleSignOut() {
     await signOut();
@@ -127,21 +91,37 @@ export default function ProfilePage() {
     );
   }
 
+  const details = readProfileDetails(user);
+
   return (
     <div className="flex flex-1 flex-col">
       <Navbar />
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10 sm:px-6">
-        <div className="flex items-center gap-4">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-secondary text-xl font-bold text-secondary-foreground">
-            {initialsFor(profile?.full_name, user.email)}
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">{profile?.full_name || "Your profile"}</h1>
-            <p className="text-sm text-muted-foreground">{user.email}</p>
+        <div className="flex items-start gap-4 sm:gap-5">
+          <ProfilePhotoPicker url={details.avatarUrl} initials={initialsFor(profile?.full_name, user.email)} />
+          <div className="min-w-0 flex-1 pt-2">
+            <h1 className="break-words text-2xl font-bold text-foreground">{profile?.full_name || "Your profile"}</h1>
+            <p className="truncate text-sm text-muted-foreground">{user.email}</p>
             {profile?.role && profile.role !== "customer" && (
               <span className="mt-1 inline-block rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold capitalize text-primary">
                 {profile.role}
               </span>
+            )}
+            {details.homeArea && (
+              <p className="mt-1.5 flex items-center gap-1 text-sm text-foreground/70">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+                {details.homeArea}
+              </p>
+            )}
+            {details.bio && <p className="mt-1.5 break-words text-sm text-foreground/80">{details.bio}</p>}
+            {details.favoriteFoods.length > 0 && (
+              <ul aria-label="Favourite foods" className="mt-2 flex flex-wrap gap-1.5">
+                {details.favoriteFoods.map((food) => (
+                  <li key={food} className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-accent-foreground">
+                    {food}
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
         </div>
@@ -168,6 +148,22 @@ export default function ProfilePage() {
             )}
           </div>
         )}
+
+        {/* About you */}
+        <section id="about-you" className="mt-6 scroll-mt-20 rounded-2xl border border-border bg-card p-5">
+          <h2 className="text-base font-bold text-foreground">About you</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Everything here is optional. Your photo, neighbourhood, about me and favourite foods aren&apos;t shown to
+            other users.
+          </p>
+          <ProfileDetailsForm
+            key={user.id}
+            userId={user.id}
+            email={user.email ?? ""}
+            profile={profile}
+            details={details}
+          />
+        </section>
 
         {/* Membership */}
         {profile && (
@@ -240,49 +236,6 @@ export default function ProfilePage() {
             </div>
           </section>
         )}
-
-        {/* Basic profile */}
-        <section className="mt-6 rounded-2xl border border-border bg-card p-5">
-          <h2 className="text-base font-bold text-foreground">Basic profile</h2>
-          <form onSubmit={handleSave} className="mt-4 flex flex-col gap-3">
-            <label className="flex flex-col gap-1 text-sm">
-              Full name
-              <input
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm">
-              Phone
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm">
-              Email
-              <input
-                type="email"
-                disabled
-                value={user.email ?? ""}
-                className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-muted-foreground outline-none"
-              />
-            </label>
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            {saved && <p className="text-sm text-secondary">Saved.</p>}
-            <button
-              type="submit"
-              disabled={saving}
-              className="mt-1 self-start rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
-            >
-              {saving ? "Saving…" : "Save changes"}
-            </button>
-          </form>
-        </section>
 
         {/* Settings & privacy */}
         <section id="settings" className="mt-6 scroll-mt-20 rounded-2xl border border-border bg-card p-5">

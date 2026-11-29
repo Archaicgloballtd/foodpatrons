@@ -24,8 +24,13 @@ export default function PrivacyPage() {
         <h2 className="mt-6 text-lg font-bold text-foreground">What we collect when you use features</h2>
         <p className="mt-2">
           Reservations, offer claims, reviews, and community posts store what you submit (name, phone where
-          required, message content). Restaurant staff and admin accounts additionally store profile details you
-          provide.
+          required, message content). Accounts also store the profile details you choose to add.
+        </p>
+        <p className="mt-2">
+          A profile photo, neighbourhood, about me and favourite foods are all optional, and we don&apos;t show them to
+          other users. Your photo is cropped and resized on your device before upload, which removes hidden data such
+          as where it was taken. It is stored at a hard-to-guess web link, so anyone who has that exact link can open
+          it. You can change or remove these on your profile page at any time.
         </p>
 
         <h2 className="mt-6 text-lg font-bold text-foreground">How this data is used</h2>
@@ -37,8 +42,8 @@ export default function PrivacyPage() {
 
         <h2 className="mt-6 text-lg font-bold text-foreground">Your choices</h2>
         <p className="mt-2">
-          You can browse, reserve, and claim offers without creating an account. Community posts, comments, and
-          your profile are visible to other users. You can delete your own posts and comments at any time. Contact
+          You can browse, reserve, and claim offers without creating an account. Community posts and comments, and
+          the name shown with them, are visible to other users. You can delete your own posts and comments at any time. Contact
           us if you&apos;d like your account data removed.
         </p>
       </main>
