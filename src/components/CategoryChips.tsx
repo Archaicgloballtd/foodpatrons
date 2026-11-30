@@ -13,7 +13,7 @@ export default function CategoryChips({ activeKey, wrap = false }: { activeKey?:
           : "flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       }
     >
-      {categories.map(({ key, label, icon: Icon }, i) => {
+      {categories.map(({ key, label, icon: Icon, color }, i) => {
         const active = activeKey === key;
         return (
           <motion.div
@@ -30,7 +30,7 @@ export default function CategoryChips({ activeKey, wrap = false }: { activeKey?:
                   : "border-border bg-white text-foreground hover:bg-muted"
               }`}
             >
-              <Icon className={`h-4 w-4 ${active ? "text-primary-foreground" : "text-primary"}`} />
+              <Icon className="h-4 w-4" style={active ? undefined : { color }} />
               {label}
             </Link>
           </motion.div>

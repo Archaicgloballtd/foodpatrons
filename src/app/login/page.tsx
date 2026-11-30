@@ -3,9 +3,11 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Store, User as UserIcon, Clock, CheckCircle2, XCircle, Search, Check } from "lucide-react";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
-import { signIn, signUp, useSession } from "@/lib/auth";
+import Link from "next/link";
+import AuthShell from "@/components/AuthShell";
+import PasswordField from "@/components/PasswordField";
+import { resendConfirmation, signIn, signOut, signUp, useSession } from "@/lib/auth";
+import { friendlyAuthError, isUnconfirmedEmail, linkErrorFromHash } from "@/lib/authLinks";
 import { supabase } from "@/lib/supabase";
 
 type AccountType = "customer" | "restaurant";
@@ -13,6 +15,9 @@ type ApplicationStatus = "pending" | "approved" | "rejected";
 type Application = { status: ApplicationStatus; restaurant_name: string; admin_note: string | null };
 type ClaimMode = "existing" | "new";
 type RestaurantOption = { id: string; name: string; area: string | null; cuisine: string | null };
+
+// Read as soon as the page's code loads, before anything tidies the address.
+const arrivalHash = typeof window !== "undefined" ? window.location.hash : "";
 
 export default function LoginPage() {
   return (
@@ -39,7 +44,10 @@ function LoginPageInner() {
   const [restaurantName, setRestaurantName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => linkErrorFromHash(arrivalHash) ?? "");
+  const [notice, setNotice] = useState("");
+  // Set when sign-in fails only because the email was never confirmed.
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [application, setApplication] = useState<Application | null>(null);
   const [checkingApplication, setCheckingApplication] = useState(true);
@@ -125,13 +133,16 @@ function LoginPageInner() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    setNotice("");
+    setUnconfirmed(false);
     setSubmitting(true);
 
     if (mode === "signin") {
-      const { error } = await signIn(email, password);
+      const { error } = await signIn(email.trim(), password);
       setSubmitting(false);
       if (error) {
-        setError(error.message);
+        setError(friendlyAuthError(error.message));
+        setUnconfirmed(isUnconfirmedEmail(error.message));
         return;
       }
       router.push("/");
@@ -155,37 +166,51 @@ function LoginPageInner() {
           }
         : { account_type: "customer", restaurant_name: "", restaurant_id: "", contact_phone: "", message: "" };
     if (referredByCode) metadata.referred_by_code = referredByCode;
-    const { error } = await signUp(email, password, fullName, metadata);
+    const { data, error } = await signUp(email.trim(), password, fullName, metadata);
     setSubmitting(false);
     if (error) {
-      setError(error.message);
+      setError(friendlyAuthError(error.message));
       return;
     }
-    setError(
+    // For an email that's already registered, Supabase reports success but
+    // creates nothing and sends nothing. An empty identity list gives it away.
+    if (data.user && data.user.identities?.length === 0) {
+      setError("That email already has an account. Sign in, or use “Forgot password?”.");
+      setMode("signin");
+      return;
+    }
+    setNotice(
       accountType === "restaurant"
-        ? "Account created. Check your email to confirm — once confirmed and signed in, your restaurant application will be submitted for review."
-        : "Account created. Check your email if confirmation is required, then sign in.",
+        ? `Almost done. Open the link we sent to ${email.trim()}. Once you've confirmed and signed in, your restaurant application goes to us for review.`
+        : `Almost done. Open the link we sent to ${email.trim()} to finish. Check your spam folder too.`,
     );
+    setUnconfirmed(true);
+    setPassword("");
     setMode("signin");
+  }
+
+  async function handleResend() {
+    setError("");
+    setNotice("");
+    const { error } = await resendConfirmation(email.trim());
+    if (error) setError(friendlyAuthError(error.message));
+    else setNotice(`We sent a new confirmation link to ${email.trim()}. Check your spam folder too.`);
   }
 
   if (!loading && user) {
     return (
-      <div className="flex flex-1 flex-col">
-        <Navbar />
-        <main className="mx-auto flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
-          <p className="text-sm text-zinc-500">Signed in as</p>
-          <p className="text-lg font-semibold">{user.email}</p>
-          <p className="mt-1 text-sm text-zinc-500">Role: {profile?.role ?? "…"}</p>
+      <AuthShell>
+        <div className="text-center">
+          <CheckCircle2 className="mx-auto h-11 w-11 text-brand-turquoise" />
+          <h1 className="mt-3 text-2xl font-extrabold">You&apos;re signed in</h1>
+          <p className="mt-1 break-all text-sm text-muted-foreground">{user.email}</p>
 
           {!checkingApplication && application && (
-            <div className="mt-5 flex max-w-sm flex-col items-center gap-2 rounded-2xl border border-border bg-card p-4">
+            <div className="mt-5 flex flex-col items-center gap-2 rounded-2xl border border-border bg-muted p-4">
               {application.status === "pending" && (
                 <>
                   <Clock className="h-5 w-5 text-amber-500" />
-                  <p className="text-sm font-semibold text-foreground">
-                    Restaurant application pending
-                  </p>
+                  <p className="text-sm font-semibold text-foreground">Restaurant application pending</p>
                   <p className="text-xs text-muted-foreground">
                     &quot;{application.restaurant_name}&quot; is awaiting admin review. We&apos;ll approve it once
                     verified — no action needed from you.
@@ -213,36 +238,46 @@ function LoginPageInner() {
             </div>
           )}
 
-          <div className="mt-6 flex gap-3">
+          <div className="mt-6 flex flex-col gap-2.5">
+            <Link href="/explore" className="rounded-full bg-primary px-5 py-3 text-sm font-bold text-primary-foreground hover:bg-primary/90">
+              Find somewhere to eat
+            </Link>
+            <Link href="/profile" className="rounded-full border border-border px-5 py-3 text-sm font-semibold hover:bg-muted">
+              My profile
+            </Link>
             {profile?.role === "admin" && (
-              <a href="/admin" className="rounded-full bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-700">
+              <Link href="/admin" className="rounded-full border border-border px-5 py-3 text-sm font-semibold hover:bg-muted">
                 Go to admin dashboard
-              </a>
+              </Link>
             )}
             {(profile?.role === "staff" || profile?.role === "admin") && (
-              <a href="/dashboard" className="rounded-full border border-orange-600 px-5 py-2.5 text-sm font-semibold text-orange-600 hover:bg-orange-50">
+              <Link href="/dashboard" className="rounded-full border border-border px-5 py-3 text-sm font-semibold hover:bg-muted">
                 Go to restaurant dashboard
-              </a>
+              </Link>
             )}
+            <button
+              type="button"
+              onClick={() => signOut().then(() => router.refresh())}
+              className="text-sm font-semibold text-muted-foreground hover:text-destructive hover:underline"
+            >
+              Sign out
+            </button>
           </div>
-        </main>
-        <Footer />
-      </div>
+        </div>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="flex flex-1 flex-col">
-      <Navbar />
-      <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-6 py-16">
-        <h1 className="text-2xl font-bold">{mode === "signin" ? "Sign in" : "Create account"}</h1>
-        <p className="mt-1 text-sm text-zinc-500">
+    <AuthShell>
+        <h1 className="text-2xl font-extrabold">{mode === "signin" ? "Welcome back" : "Create your account"}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           {mode === "signin"
             ? "For customers, restaurant owners, and staff."
             : "Customers don't need an account to browse or reserve — sign up here if you run a restaurant, or want one anyway."}
         </p>
         {mode === "signup" && referredByCode && (
-          <p className="mt-2 rounded-lg bg-orange-50 px-3 py-2 text-xs text-orange-800">You were invited by a friend — thanks for joining!</p>
+          <p className="mt-2 rounded-lg bg-accent px-3 py-2 text-xs text-accent-foreground">You were invited by a friend — thanks for joining!</p>
         )}
 
         {mode === "signup" && (
@@ -252,8 +287,8 @@ function LoginPageInner() {
               onClick={() => setAccountType("customer")}
               className={`flex flex-col items-center gap-1.5 rounded-xl border px-3 py-3 text-sm font-semibold transition-colors ${
                 accountType === "customer"
-                  ? "border-orange-600 bg-orange-50 text-orange-700"
-                  : "border-black/10 text-zinc-600 hover:bg-zinc-50 dark:border-white/10"
+                  ? "border-primary bg-accent text-accent-foreground"
+                  : "border-border text-muted-foreground hover:bg-zinc-50"
               }`}
             >
               <UserIcon className="h-4 w-4" />
@@ -264,8 +299,8 @@ function LoginPageInner() {
               onClick={() => setAccountType("restaurant")}
               className={`flex flex-col items-center gap-1.5 rounded-xl border px-3 py-3 text-sm font-semibold transition-colors ${
                 accountType === "restaurant"
-                  ? "border-orange-600 bg-orange-50 text-orange-700"
-                  : "border-black/10 text-zinc-600 hover:bg-zinc-50 dark:border-white/10"
+                  ? "border-primary bg-accent text-accent-foreground"
+                  : "border-border text-muted-foreground hover:bg-zinc-50"
               }`}
             >
               <Store className="h-4 w-4" />
@@ -290,7 +325,7 @@ function LoginPageInner() {
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="rounded-lg border border-black/10 px-3 py-2 text-sm outline-none focus:border-orange-500 dark:border-white/10 dark:bg-zinc-900"
+                className="rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary"
               />
             </label>
           )}
@@ -305,8 +340,8 @@ function LoginPageInner() {
                   }}
                   className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
                     claimMode === "existing"
-                      ? "border-orange-600 bg-orange-50 text-orange-700"
-                      : "border-black/10 text-zinc-600 hover:bg-zinc-50 dark:border-white/10"
+                      ? "border-primary bg-accent text-accent-foreground"
+                      : "border-border text-muted-foreground hover:bg-zinc-50"
                   }`}
                 >
                   Claim my restaurant
@@ -319,8 +354,8 @@ function LoginPageInner() {
                   }}
                   className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
                     claimMode === "new"
-                      ? "border-orange-600 bg-orange-50 text-orange-700"
-                      : "border-black/10 text-zinc-600 hover:bg-zinc-50 dark:border-white/10"
+                      ? "border-primary bg-accent text-accent-foreground"
+                      : "border-border text-muted-foreground hover:bg-zinc-50"
                   }`}
                 >
                   It&apos;s not listed yet
@@ -331,7 +366,7 @@ function LoginPageInner() {
                 <div className="flex flex-col gap-1 text-sm">
                   Your restaurant
                   {selectedRestaurant ? (
-                    <div className="flex items-center justify-between gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-800">
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-primary bg-accent px-3 py-2 text-sm text-accent-foreground">
                       <span className="flex items-center gap-1.5 truncate">
                         <Check className="h-3.5 w-3.5 shrink-0" />
                         <span className="truncate">{selectedRestaurant.name}</span>
@@ -349,22 +384,22 @@ function LoginPageInner() {
                     </div>
                   ) : (
                     <>
-                      <div className="flex items-center gap-2 rounded-lg border border-black/10 px-3 py-2 dark:border-white/10">
-                        <Search className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                      <div className="flex items-center gap-2 rounded-lg border border-border px-3 py-2">
+                        <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                         <input
                           type="text"
                           value={restaurantQuery}
                           onChange={(e) => setRestaurantQuery(e.target.value)}
                           placeholder="Search by name or area"
-                          className="w-full bg-transparent text-sm outline-none dark:bg-zinc-900"
+                          className="w-full bg-transparent text-sm outline-none"
                         />
                       </div>
                       {restaurantQuery.trim() && (
-                        <div className="mt-1 flex max-h-48 flex-col gap-0.5 overflow-y-auto rounded-lg border border-black/10 dark:border-white/10">
+                        <div className="mt-1 flex max-h-48 flex-col gap-0.5 overflow-y-auto rounded-lg border border-border">
                           {!restaurantsLoaded ? (
-                            <p className="px-3 py-2 text-xs text-zinc-500">Loading restaurants…</p>
+                            <p className="px-3 py-2 text-xs text-muted-foreground">Loading restaurants…</p>
                           ) : filteredRestaurantOptions.length === 0 ? (
-                            <p className="px-3 py-2 text-xs text-zinc-500">
+                            <p className="px-3 py-2 text-xs text-muted-foreground">
                               No match. Try a different search, or switch to &quot;It&apos;s not listed yet.&quot;
                             </p>
                           ) : (
@@ -376,10 +411,10 @@ function LoginPageInner() {
                                   setSelectedRestaurant(r);
                                   setRestaurantQuery("");
                                 }}
-                                className="flex flex-col items-start px-3 py-2 text-left text-sm hover:bg-orange-50 dark:hover:bg-zinc-800"
+                                className="flex flex-col items-start px-3 py-2 text-left text-sm hover:bg-muted"
                               >
                                 <span className="font-medium">{r.name}</span>
-                                <span className="text-xs text-zinc-500">
+                                <span className="text-xs text-muted-foreground">
                                   {[r.cuisine, r.area].filter(Boolean).join(" · ")}
                                 </span>
                               </button>
@@ -398,7 +433,7 @@ function LoginPageInner() {
                     required
                     value={restaurantName}
                     onChange={(e) => setRestaurantName(e.target.value)}
-                    className="rounded-lg border border-black/10 px-3 py-2 text-sm outline-none focus:border-orange-500 dark:border-white/10 dark:bg-zinc-900"
+                    className="rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary"
                   />
                 </label>
               )}
@@ -409,7 +444,7 @@ function LoginPageInner() {
                   type="tel"
                   value={contactPhone}
                   onChange={(e) => setContactPhone(e.target.value)}
-                  className="rounded-lg border border-black/10 px-3 py-2 text-sm outline-none focus:border-orange-500 dark:border-white/10 dark:bg-zinc-900"
+                  className="rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary"
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
@@ -418,7 +453,7 @@ function LoginPageInner() {
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   rows={2}
-                  className="rounded-lg border border-black/10 px-3 py-2 text-sm outline-none focus:border-orange-500 dark:border-white/10 dark:bg-zinc-900"
+                  className="rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary"
                 />
               </label>
             </>
@@ -428,29 +463,44 @@ function LoginPageInner() {
             <input
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="rounded-lg border border-black/10 px-3 py-2 text-sm outline-none focus:border-orange-500 dark:border-white/10 dark:bg-zinc-900"
+              className="rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary"
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Password
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="rounded-lg border border-black/10 px-3 py-2 text-sm outline-none focus:border-orange-500 dark:border-white/10 dark:bg-zinc-900"
-            />
-          </label>
+          <PasswordField
+            label={mode === "signup" ? "Password (6+ characters)" : "Password"}
+            autoComplete={mode === "signup" ? "new-password" : "current-password"}
+            value={password}
+            onChange={setPassword}
+          />
+          {mode === "signin" && (
+            <Link href="/reset-password" className="-mt-1 self-end text-xs font-semibold text-primary hover:underline">
+              Forgot password?
+            </Link>
+          )}
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && (
+            <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p role="status" className="rounded-xl bg-brand-turquoise/10 px-3 py-2 text-sm text-foreground">
+              {notice}
+            </p>
+          )}
+          {unconfirmed && email.trim() && (
+            <button type="button" onClick={handleResend} className="text-sm font-semibold text-primary hover:underline">
+              Send the confirmation link again
+            </button>
+          )}
 
           <button
             type="submit"
             disabled={submitting}
-            className="mt-2 rounded-full bg-orange-600 px-5 py-3 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-60"
+            className="mt-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-60"
           >
             {submitting
               ? "Please wait…"
@@ -467,13 +517,13 @@ function LoginPageInner() {
           onClick={() => {
             setMode(mode === "signin" ? "signup" : "signin");
             setError("");
+            setNotice("");
+            setUnconfirmed(false);
           }}
-          className="mt-4 text-sm text-orange-600 hover:underline"
+          className="mt-4 w-full text-center text-sm font-semibold text-primary hover:underline"
         >
           {mode === "signin" ? "Need an account? Sign up" : "Already have an account? Sign in"}
         </button>
-      </main>
-      <Footer />
-    </div>
+    </AuthShell>
   );
 }

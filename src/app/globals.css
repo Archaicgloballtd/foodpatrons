@@ -7,32 +7,33 @@
 :root {
   --font-sans: var(--font-poppins), ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     Roboto, Helvetica, Arial, sans-serif;
-  --background: #fafafa;
-  --foreground: #262626;
+  /* Warm and lively: tangerine, deep grape and a cream background. */
+  --background: #fff9f3;
+  --foreground: #241a33;
   --card: #ffffff;
-  --card-foreground: #262626;
+  --card-foreground: #241a33;
   --popover: #ffffff;
-  --popover-foreground: #262626;
-  --primary: #f97316;
+  --popover-foreground: #241a33;
+  --primary: #ee4b12;
   --primary-foreground: #ffffff;
-  --secondary: #1b2560;
+  --secondary: #33196b;
   --secondary-foreground: #ffffff;
-  --muted: #fafafa;
-  --muted-foreground: #8e8e8e;
-  --accent: #ffedd5;
-  --accent-foreground: #c2410c;
-  --destructive: #ef4444;
-  --border: #dbdbdb;
-  --input: #dbdbdb;
-  --ring: #f97316;
+  --muted: #fff0e3;
+  --muted-foreground: #6e6278;
+  --accent: #ffe3cc;
+  --accent-foreground: #b23605;
+  --destructive: #dc2626;
+  --border: #f1dfd0;
+  --input: #e8d3c2;
+  --ring: #ee4b12;
 
   /* Decorative brand accents — used for category badges, floating shapes,
      and gradients. Buttons/links stay on primary+secondary for a clean,
      consistent CTA hierarchy; these are for visual variety only. */
-  --brand-coral: #ff6b6b;
-  --brand-purple: #8b5cf6;
-  --brand-turquoise: #14b8a6;
-  --brand-sunny: #facc15;
+  --brand-coral: #ff3d71;
+  --brand-purple: #7c3aed;
+  --brand-turquoise: #0d9f94;
+  --brand-sunny: #ffc42e;
   --chart-1: #f97316;
   --chart-2: #1b2560;
   --chart-3: #fb923c;
@@ -137,6 +138,11 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Soft warm and cool glows so long pages don't read as one flat sheet. */
+    background-image:
+      radial-gradient(60rem 30rem at 0% 0%, rgba(255, 196, 46, 0.14), transparent 70%),
+      radial-gradient(50rem 32rem at 100% 12%, rgba(255, 61, 113, 0.09), transparent 70%),
+      radial-gradient(60rem 36rem at 50% 100%, rgba(124, 58, 237, 0.07), transparent 70%);
   }
   html {
     @apply font-sans;
@@ -202,13 +208,13 @@
   0%,
   100% {
     box-shadow:
-      0 0 6px 1px rgba(249, 115, 22, 0.55),
-      0 0 0 0 rgba(249, 115, 22, 0.55);
+      0 0 6px 1px rgba(238, 75, 18, 0.55),
+      0 0 0 0 rgba(238, 75, 18, 0.55);
   }
   50% {
     box-shadow:
-      0 0 18px 5px rgba(249, 115, 22, 0.75),
-      0 0 0 7px rgba(249, 115, 22, 0);
+      0 0 18px 5px rgba(238, 75, 18, 0.75),
+      0 0 0 7px rgba(238, 75, 18, 0);
   }
 }
 .signup-glow {
@@ -217,6 +223,97 @@
 @media (prefers-reduced-motion: reduce) {
   .signup-glow {
     animation: none;
-    box-shadow: 0 0 10px 3px rgba(249, 115, 22, 0.6);
+    box-shadow: 0 0 10px 3px rgba(238, 75, 18, 0.6);
   }
+}
+
+/* ── Maps ──────────────────────────────────────────────────────────────── */
+/* The standard map tiles are pale; this brings out parks, water and roads. */
+.fp-tiles {
+  filter: saturate(1.75) contrast(1.06) brightness(1.03);
+}
+.leaflet-container {
+  background: #e4f0dc;
+  font-family: inherit;
+}
+.leaflet-marker-icon.fp-marker {
+  background: transparent;
+  border: 0;
+}
+/* A teardrop pin: a rounded square with one sharp corner, turned to point down. */
+.fp-pin {
+  display: flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border: 2.5px solid #fff;
+  border-radius: 50% 50% 50% 4px;
+  background: var(--pin);
+  box-shadow: 0 3px 9px rgba(36, 26, 51, 0.4);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+.fp-pin > span {
+  font-size: 18px;
+  line-height: 1;
+  transform: rotate(45deg);
+}
+.fp-marker:hover .fp-pin {
+  transform: rotate(-45deg) scale(1.18);
+}
+.fp-cluster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #fff;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, var(--primary), var(--brand-coral));
+  box-shadow:
+    0 0 0 6px rgba(255, 61, 113, 0.25),
+    0 4px 10px rgba(36, 26, 51, 0.35);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  transition: transform 0.15s ease;
+}
+.fp-marker:hover .fp-cluster {
+  transform: scale(1.12);
+}
+@keyframes fp-ping {
+  0% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 18px rgba(37, 99, 235, 0);
+  }
+}
+.fp-me {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border: 3px solid #fff;
+  border-radius: 9999px;
+  background: #2563eb;
+  animation: fp-ping 1.6s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fp-me {
+    animation: none;
+  }
+}
+.leaflet-popup-content-wrapper {
+  overflow: hidden;
+  border-radius: 18px;
+  box-shadow: 0 12px 30px rgba(36, 26, 51, 0.25);
+}
+.leaflet-popup-content {
+  margin: 14px;
+}
+.leaflet-container a.leaflet-popup-close-button {
+  z-index: 2;
+  top: 6px;
+  right: 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.92);
 }

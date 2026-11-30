@@ -5,7 +5,7 @@ import { useId } from "react";
 // A single silhouette: a location pin with a bite taken out of it — food +
 // place in one shape, one color, no fine detail to lose at 16px. Deliberately
 // plain the way a real brand mark is plain (no badge, no face, no gimmick).
-export function LogoMark({ size = 36, color = "#F97316" }: { size?: number; color?: string }) {
+export function LogoMark({ size = 36, color = "var(--primary)" }: { size?: number; color?: string }) {
   const maskId = useId();
   return (
     <svg

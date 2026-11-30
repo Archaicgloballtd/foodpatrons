@@ -7,7 +7,7 @@ import { ArrowRight, MapPin, Tag } from "lucide-react";
 import { distanceKm, type Restaurant } from "@/lib/restaurants";
 import { formatDistance, watchGrantedLocation, type Coords } from "@/lib/geo";
 import { normalizeArea } from "@/lib/personalization";
-import CuisineArt from "./CuisineArt";
+import RestaurantImage from "./RestaurantImage";
 
 const HOW_MANY = 6;
 // Beyond this, calling something "near you" would be misleading.
@@ -117,7 +117,7 @@ export default function NearYou({
             <div>
               <h2 className="text-xl font-extrabold text-foreground sm:text-2xl">Closest to you right now</h2>
               <p className="text-xs text-muted-foreground">
-                Straight-line distance. Places without an exact map pin are left out.
+                Straight-line distance. Places without an exact map pin are left out. Where we don&apos;t have a restaurant&apos;s own photo, a sample food picture is shown.
               </p>
             </div>
             <Link
@@ -130,7 +130,6 @@ export default function NearYou({
           </div>
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {nearest.map(({ restaurant: r, km }, index) => {
-              const image = r.cover_image_url ?? r.image_url;
               return (
                 // Each card pops in one after another with a springy overshoot.
                 <motion.div
@@ -158,12 +157,7 @@ export default function NearYou({
                     }`}
                   >
                     <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-muted">
-                      {image ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- real restaurant photo, no domain allowlist for MVP
-                        <img src={image} alt={r.name} loading="lazy" className="h-full w-full object-cover" />
-                      ) : (
-                        <CuisineArt cuisine={r.cuisine} name={r.name} compact />
-                      )}
+                      <RestaurantImage restaurant={r} width={200} compact />
                     </div>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold text-foreground">{r.name}</p>

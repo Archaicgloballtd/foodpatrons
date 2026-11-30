@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, UtensilsCrossed } from "lucide-react";
+import { Search } from "lucide-react";
 import type { Restaurant } from "@/lib/restaurants";
 import Modal from "./Modal";
 import ReservationModal from "./ReservationModal";
+import RestaurantImage from "./RestaurantImage";
+import { restaurantPhoto } from "@/lib/foodKind";
 
 export default function QuickReserveOverlay({
   restaurants,
@@ -29,7 +31,7 @@ export default function QuickReserveOverlay({
       <ReservationModal
         restaurantId={selected.id}
         restaurantName={selected.name}
-        restaurantImage={selected.cover_image_url ?? selected.image_url}
+        restaurantImage={restaurantPhoto(selected, 160).src}
         restaurantAddress={selected.address}
         onClose={onClose}
       />
@@ -55,7 +57,6 @@ export default function QuickReserveOverlay({
           <p className="py-6 text-center text-sm text-muted-foreground">No restaurants match &quot;{query}&quot;.</p>
         )}
         {matches.map((r) => {
-          const image = r.cover_image_url ?? r.image_url;
           return (
             <button
               key={r.id}
@@ -64,12 +65,7 @@ export default function QuickReserveOverlay({
               className="flex items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-muted"
             >
               <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
-                {image ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- arbitrary hotlinked URLs, no domain allowlist for MVP
-                  <img src={image} alt={r.name} className="h-full w-full object-cover" />
-                ) : (
-                  <UtensilsCrossed className="h-4 w-4 text-primary/50" />
-                )}
+                <RestaurantImage restaurant={r} width={120} compact />
               </div>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-foreground">{r.name}</p>

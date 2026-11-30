@@ -13,23 +13,17 @@ import {
   readSavedIds,
   type DayPart,
 } from "@/lib/personalization";
-import CuisineArt from "./CuisineArt";
+import RestaurantImage from "./RestaurantImage";
 import MeetupsStrip from "./MeetupsStrip";
 
 function Tile({ restaurant }: { restaurant: Restaurant }) {
-  const image = restaurant.cover_image_url ?? restaurant.image_url;
   return (
     <Link
       href={`/restaurant/${restaurant.id}`}
       className="flex w-60 shrink-0 items-center gap-3 rounded-2xl border border-border bg-card p-2.5 transition-colors hover:border-primary"
     >
       <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-muted">
-        {image ? (
-          // eslint-disable-next-line @next/next/no-img-element -- real restaurant photo, no domain allowlist for MVP
-          <img src={image} alt={restaurant.name} loading="lazy" className="h-full w-full object-cover" />
-        ) : (
-          <CuisineArt cuisine={restaurant.cuisine} name={restaurant.name} compact />
-        )}
+        <RestaurantImage restaurant={restaurant} width={160} compact />
       </div>
       <div className="min-w-0">
         <p className="truncate text-sm font-bold text-foreground">{restaurant.name}</p>

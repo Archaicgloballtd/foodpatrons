@@ -48,8 +48,9 @@ export default function RestaurantMap({
     );
   }
 
+  // isolate keeps the map's high z-index layers underneath pop-up windows and the header.
   return (
-    <div className={`${heightClass} overflow-hidden rounded-2xl border border-border`}>
+    <div className={`${heightClass} isolate overflow-hidden rounded-2xl border border-border shadow-md shadow-primary/10`}>
       <LeafletMap restaurants={located} userLocation={userLocation} />
     </div>
   );

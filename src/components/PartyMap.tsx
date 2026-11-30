@@ -14,7 +14,7 @@ import PartyChatModal from "./PartyChatModal";
 const DEFAULT_CENTER = { lat: 23.7925, lng: 90.4078 }; // Gulshan/Banani, Dhaka
 
 function partyIcon(): L.Icon {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="38" viewBox="0 0 30 38"><path d="M15 0C6.716 0 0 6.716 0 15c0 11.25 15 23 15 23s15-11.75 15-23C30 6.716 23.284 0 15 0z" fill="#F97316"/><text x="15" y="20" font-size="16" text-anchor="middle" dominant-baseline="middle">🎉</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="38" viewBox="0 0 30 38"><path d="M15 0C6.716 0 0 6.716 0 15c0 11.25 15 23 15 23s15-11.75 15-23C30 6.716 23.284 0 15 0z" fill="#f4511e"/><text x="15" y="20" font-size="16" text-anchor="middle" dominant-baseline="middle">🎉</text></svg>`;
   return L.icon({
     iconUrl: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
     iconSize: [30, 38],
@@ -58,11 +58,12 @@ export default function PartyMap({ parties, onChanged }: { parties: PartyWithRes
 
   return (
     <>
-      <div className="h-72 w-full overflow-hidden rounded-2xl border border-border sm:h-96">
+      <div className="isolate h-72 w-full overflow-hidden rounded-2xl border border-border sm:h-96">
         <MapContainer center={center} zoom={13} scrollWheelZoom className="h-full w-full">
           <TileLayer
+            className="fp-tiles"
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           {located.map((party) => {
             const isMember = user ? party.party_members.some((m) => m.user_id === user.id) : false;

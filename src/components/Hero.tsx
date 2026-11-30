@@ -60,20 +60,22 @@ export default function Hero({
   return (
     // Generous top padding on purpose: the group photo's faces sit at the top
     // of the backdrop, and the heading starts below them instead of over them.
-    <section className="relative overflow-hidden border-b border-border bg-secondary px-4 pb-0 pt-44 text-center sm:px-6 sm:pt-52">
+    <section className="relative overflow-hidden border-b border-border bg-[linear-gradient(90deg,#cd5a38,#232a6e_35%,#232a6e_65%,#f2740f)] px-4 pb-0 pt-44 text-center sm:px-6 sm:pt-52">
       {/* Brand poster as the hero backdrop. The file is pre-cropped to just
           the group photo (the poster's own headline and app-store badges are
           cut off) so it stays clean at any screen width. */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-cover bg-no-repeat"
-        style={{ backgroundImage: "url(/brand/hero-people-v3.jpg)", backgroundPosition: "center 6%" }}
+        // On very wide screens the photo stops growing, so it isn't stretched soft,
+        // and its edges fade into matching colours.
+        className="absolute inset-0 mx-auto max-w-[1600px] bg-cover bg-no-repeat min-[1601px]:[mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]"
+        style={{ backgroundImage: "url(/brand/hero-people-hd.webp)", backgroundPosition: "center 6%" }}
       />
       {/* Light at the top so the faces read clearly, deepening toward the
           text and search bar so they stay legible. */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-b from-secondary/5 via-secondary/30 to-secondary/70"
+        className="absolute inset-0 bg-gradient-to-b from-transparent via-secondary/25 to-secondary/75"
       />
 
       <div className="relative">

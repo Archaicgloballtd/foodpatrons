@@ -43,16 +43,30 @@ export default function ReservationModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setStep("submitting");
     setErrorMessage("");
+
+    const problem =
+      new Date(`${date}T${time}`).getTime() <= Date.now()
+        ? "That time has already passed. Please choose a later one."
+        : phone.replace(/\D/g, "").length < 7
+          ? "Please enter a phone number the restaurant can call."
+          : !name.trim()
+            ? "Please enter your name."
+            : "";
+    if (problem) {
+      setErrorMessage(problem);
+      setStep("error");
+      return;
+    }
+    setStep("submitting");
 
     for (let attempt = 0; attempt < 3; attempt++) {
       const attemptCode = generateReservationCode();
       const { error } = await supabase.from("reservations").insert({
         restaurant_id: restaurantId,
         code: attemptCode,
-        customer_name: name,
-        customer_phone: phone,
+        customer_name: name.trim(),
+        customer_phone: phone.trim(),
         party_size: partySize,
         reservation_date: date,
         reservation_time: time,
@@ -202,7 +216,11 @@ export default function ReservationModal({
           />
         </label>
 
-        {step === "error" && <p className="text-sm text-destructive">{errorMessage}</p>}
+        {step === "error" && (
+          <p role="alert" className="text-sm text-destructive">
+            {errorMessage}
+          </p>
+        )}
 
         <Button
           type="submit"

@@ -298,7 +298,10 @@ export default function ProfilePage() {
             )}
           </div>
 
-          <div className="mt-4 border-t border-border pt-4">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+            <Link href="/reset-password" className="text-sm font-semibold text-primary hover:underline">
+              Change password
+            </Link>
             <button
               type="button"
               onClick={handleSignOut}

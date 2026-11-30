@@ -15,7 +15,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import RatingBadge from "./RatingBadge";
 import BudgetBadge from "./BudgetBadge";
-import CuisineArt from "./CuisineArt";
+import RestaurantImage from "./RestaurantImage";
+import { restaurantPhoto } from "@/lib/foodKind";
+import { useOpenNow } from "@/lib/openingHours";
 import RestaurantMap from "./RestaurantMap";
 import ReservationModal from "./ReservationModal";
 import ClaimOfferModal from "./ClaimOfferModal";
@@ -26,8 +28,7 @@ import RestaurantMeetups from "./RestaurantMeetups";
 export default function RestaurantProfile({ restaurant }: { restaurant: Restaurant }) {
   const [showReserve, setShowReserve] = useState(false);
   const [showClaim, setShowClaim] = useState(false);
-  const [imgLoaded, setImgLoaded] = useState(false);
-  const image = restaurant.cover_image_url ?? restaurant.image_url;
+  const open = useOpenNow(restaurant);
 
   return (
     <motion.div
@@ -37,27 +38,12 @@ export default function RestaurantProfile({ restaurant }: { restaurant: Restaura
       className="mx-auto max-w-4xl px-4 py-6 sm:px-6"
     >
       <div className="relative h-56 overflow-hidden rounded-2xl border border-border sm:h-72">
-        {image ? (
-          <>
-            {!imgLoaded && <div className="skeleton-shimmer absolute inset-0 bg-muted" />}
-            {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary hotlinked URLs, no domain allowlist for MVP */}
-            <img
-              src={image}
-              alt={restaurant.name}
-              onLoad={() => setImgLoaded(true)}
-              className={`h-full w-full object-cover transition-opacity duration-300 ${imgLoaded ? "opacity-100" : "opacity-0"}`}
-            />
-          </>
-        ) : (
-          <CuisineArt cuisine={restaurant.cuisine} name={restaurant.name} area={restaurant.area} />
+        <RestaurantImage restaurant={restaurant} width={1280} eager tagClassName="bottom-3 right-3" />
+        {open !== null && (
+          <Badge className={`absolute left-3 top-3 ${open ? "bg-emerald-600 text-white" : "bg-foreground/70 text-white"}`}>
+            {open ? "Open now" : "Closed"}
+          </Badge>
         )}
-        <Badge
-          className={`absolute left-3 top-3 ${
-            restaurant.is_open ? "bg-secondary text-secondary-foreground" : "bg-foreground/70 text-white"
-          }`}
-        >
-          {restaurant.is_open ? "Open now" : "Closed"}
-        </Badge>
         {restaurant.offer && (
           <Badge className="absolute right-3 top-3 gap-1 bg-accent text-accent-foreground">
             <Tag className="h-3 w-3" />
@@ -167,7 +153,7 @@ export default function RestaurantProfile({ restaurant }: { restaurant: Restaura
         <ReservationModal
           restaurantId={restaurant.id}
           restaurantName={restaurant.name}
-          restaurantImage={restaurant.cover_image_url ?? restaurant.image_url}
+          restaurantImage={restaurantPhoto(restaurant, 160).src}
           restaurantAddress={restaurant.address}
           onClose={() => setShowReserve(false)}
         />

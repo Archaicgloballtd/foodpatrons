@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import { siteOrigin } from "@/lib/authLinks";
 
 export type Profile = {
   id: string;
@@ -103,9 +104,22 @@ export async function signUp(email: string, password: string, fullName: string, 
       // Without this, Supabase falls back to the project's dashboard-configured
       // Site URL for the confirmation link — which is easy to leave pointed at
       // localhost after deploying, causing "page fails to load" on click.
-      emailRedirectTo: typeof window !== "undefined" ? `${window.location.origin}/login` : undefined,
+      emailRedirectTo: emailReturnTo("/login"),
     },
   });
+}
+
+function emailReturnTo(path: string): string | undefined {
+  const origin = siteOrigin();
+  return origin ? `${origin}${path}` : undefined;
+}
+
+export async function sendPasswordReset(email: string) {
+  return supabase.auth.resetPasswordForEmail(email, { redirectTo: emailReturnTo("/reset-password") });
+}
+
+export async function resendConfirmation(email: string) {
+  return supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: emailReturnTo("/login") } });
 }
 
 export async function signOut() {

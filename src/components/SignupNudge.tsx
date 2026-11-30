@@ -10,7 +10,7 @@ import { HAS_ACCOUNT_KEY, PROMPT_SEEN_KEY, onOpenSignup, readFlag, setFlag } fro
 
 const AUTO_OPEN_DELAY_MS = 5000;
 // Pages where an uninvited pop-up would get in the way.
-const NO_AUTO_OPEN = ["/login", "/admin", "/dashboard", "/privacy", "/terms", "/reserve"];
+const NO_AUTO_OPEN = ["/login", "/reset-password", "/admin", "/dashboard", "/privacy", "/terms", "/reserve"];
 
 export default function SignupNudge() {
   const pathname = usePathname();

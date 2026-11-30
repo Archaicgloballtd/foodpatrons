@@ -11,7 +11,7 @@ export default function PrivacyPage() {
       <Navbar />
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10 text-sm leading-relaxed text-foreground/80 sm:px-6">
         <h1 className="text-2xl font-bold text-foreground">Privacy policy</h1>
-        <p className="mt-2 text-muted-foreground">Last updated {new Date().toLocaleDateString()}.</p>
+        <p className="mt-2 text-muted-foreground">Last updated 30 November 2026.</p>
 
         <h2 className="mt-6 text-lg font-bold text-foreground">What we collect automatically</h2>
         <p className="mt-2">

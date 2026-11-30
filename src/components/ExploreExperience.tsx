@@ -11,6 +11,7 @@ import EmptyState from "./EmptyState";
 import LazyMount from "./LazyMount";
 import MeetupsStrip from "./MeetupsStrip";
 import SearchSuggestions from "./SearchSuggestions";
+import { watchGrantedLocation } from "@/lib/geo";
 
 type LocationStatus = "idle" | "loading" | "success" | "error";
 type SortOption = "recommended" | "rating" | "distance" | "name";
@@ -126,31 +127,42 @@ export default function ExploreExperience({
     );
   }
 
-  useEffect(() => {
-    // Ask for location as soon as the page opens so "near you" ordering and
-    // the map can center immediately, without waiting for a button click.
-    handleUseMyLocation();
-  }, []);
+  // Use the location straight away only if the visitor has already allowed it.
+  // Otherwise wait for a tap: asking on arrival showed an error to anyone who said no.
+  useEffect(
+    () =>
+      watchGrantedLocation((location) => {
+        setUserLocation(location);
+        setLocationStatus("success");
+      }),
+    [],
+  );
 
   return (
     <div className="flex flex-1 flex-col">
       {/* Sticky top bar: the primary, always-visible way to narrow results */}
       <div className="sticky top-[57px] z-30 border-b border-border bg-background/95 px-4 py-3 backdrop-blur sm:px-6">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="mx-auto flex max-w-6xl items-center gap-2">
           <button
             type="button"
             onClick={handleUseMyLocation}
             disabled={locationStatus === "loading"}
-            className="flex items-center justify-center gap-1.5 rounded-full border border-primary px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 disabled:opacity-60"
+            aria-label={locationStatus === "success" ? "Using your location" : "Use my location"}
+            className={`flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-primary text-sm sm:w-auto sm:px-4 font-semibold transition-colors disabled:opacity-60 ${
+              // On phones only the pin shows, filled in once the location is in use.
+              locationStatus === "success" ? "bg-primary text-primary-foreground" : "text-primary hover:bg-primary/10"
+            }`}
           >
-            <MapPin className="h-4 w-4" />
-            {locationStatus === "loading"
-              ? "Locating…"
-              : locationStatus === "success"
-                ? "Using your location"
-                : "Use my location"}
+            <MapPin className={`h-4 w-4 ${locationStatus === "loading" ? "animate-bounce" : ""}`} />
+            <span className="hidden sm:inline">
+              {locationStatus === "loading"
+                ? "Locating…"
+                : locationStatus === "success"
+                  ? "Using your location"
+                  : "Use my location"}
+            </span>
           </button>
-          <div className="relative flex flex-1 items-center gap-2 rounded-full border border-border bg-white px-3 py-2 focus-within:border-primary">
+          <div className="relative flex min-w-0 flex-1 items-center gap-2 rounded-full border border-border bg-white px-3 py-2 focus-within:border-primary">
             <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
             <input
               type="text"
@@ -186,12 +198,12 @@ export default function ExploreExperience({
             type="button"
             onClick={() => handleCategoryChange("All")}
             className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
-              category === "All" ? "bg-primary text-primary-foreground" : "bg-muted text-foreground/70 hover:bg-accent/20"
+              category === "All" ? "bg-primary text-primary-foreground" : "border border-border bg-white text-foreground/80 hover:bg-muted"
             }`}
           >
             All
           </button>
-          {categories.map(({ key, label, icon: Icon }) => (
+          {categories.map(({ key, label, icon: Icon, color }) => (
             <button
               key={key}
               type="button"
@@ -199,10 +211,10 @@ export default function ExploreExperience({
               className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
                 category === key
                   ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-foreground/70 hover:bg-accent/20"
+                  : "border border-border bg-white text-foreground/80 hover:bg-muted"
               }`}
             >
-              <Icon className="h-3.5 w-3.5" />
+              <Icon className="h-3.5 w-3.5" style={category === key ? undefined : { color }} />
               {label}
             </button>
           ))}

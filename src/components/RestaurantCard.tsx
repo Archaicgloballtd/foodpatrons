@@ -10,7 +10,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import RatingBadge from "./RatingBadge";
 import BudgetBadge from "./BudgetBadge";
-import CuisineArt from "./CuisineArt";
+import RestaurantImage from "./RestaurantImage";
+import { restaurantPhoto } from "@/lib/foodKind";
+import { useOpenNow } from "@/lib/openingHours";
 import ReservationModal from "./ReservationModal";
 import ClaimOfferModal from "./ClaimOfferModal";
 
@@ -39,10 +41,9 @@ export default function RestaurantCard({
   const [showClaim, setShowClaim] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [justShared, setJustShared] = useState(false);
-  const [imgLoaded, setImgLoaded] = useState(false);
   const [burst, setBurst] = useState(false);
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const image = restaurant.cover_image_url ?? restaurant.image_url;
+  const open = useOpenNow(restaurant);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is unavailable during SSR, so saved state must be read after mount to avoid a hydration mismatch
@@ -113,31 +114,18 @@ export default function RestaurantCard({
       <div className="relative">
         <div onClick={handleImageClick} className="group block cursor-pointer">
           <div className="relative aspect-[4/3] overflow-hidden">
-            {image ? (
-              <>
-                {!imgLoaded && <div className="skeleton-shimmer absolute inset-0 bg-muted" />}
-                {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary hotlinked URLs, no domain allowlist for MVP */}
-                <img
-                  src={image}
-                  alt={restaurant.name}
-                  loading="lazy"
-                  decoding="async"
-                  onLoad={() => setImgLoaded(true)}
-                  className={`h-full w-full object-cover transition-all duration-300 group-hover:scale-110 ${
-                    imgLoaded ? "opacity-100" : "opacity-0"
-                  }`}
-                />
-              </>
-            ) : (
-              <CuisineArt cuisine={restaurant.cuisine} name={restaurant.name} area={restaurant.area} />
+            <RestaurantImage
+              restaurant={restaurant}
+              className="transition-transform duration-300 group-hover:scale-110"
+              tagClassName={restaurant.offer ? "right-2 top-[4.9rem]" : "bottom-2 right-2"}
+            />
+            {open !== null && (
+              <Badge
+                className={`absolute left-2 top-2 ${open ? "bg-emerald-600 text-white" : "bg-foreground/70 text-white"}`}
+              >
+                {open ? "Open now" : "Closed"}
+              </Badge>
             )}
-            <Badge
-              className={`absolute left-2 top-2 ${
-                restaurant.is_open ? "bg-secondary text-secondary-foreground" : "bg-foreground/70 text-white"
-              }`}
-            >
-              {restaurant.is_open ? "Open now" : "Closed"}
-            </Badge>
             {restaurant.offer && (
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-2 pb-1.5 pt-4">
                 <Badge className="gap-1 bg-accent text-accent-foreground">
@@ -221,9 +209,9 @@ export default function RestaurantCard({
         </div>
 
         <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1">
+          <span className="flex min-w-0 items-center gap-1">
             <Clock className="h-3.5 w-3.5 shrink-0" />
-            {restaurant.is_open ? "Open now" : "Closed"}
+            <span className="truncate">{restaurant.opening_hours || "Hours not listed"}</span>
           </span>
           {distanceKm !== undefined && (
             <span className="shrink-0 font-semibold text-foreground">{distanceKm.toFixed(1)} km away</span>
@@ -262,7 +250,7 @@ export default function RestaurantCard({
         <ReservationModal
           restaurantId={restaurant.id}
           restaurantName={restaurant.name}
-          restaurantImage={image}
+          restaurantImage={restaurantPhoto(restaurant, 160).src}
           restaurantAddress={restaurant.address}
           onClose={() => setShowReserve(false)}
         />
