@@ -3,23 +3,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import {
-  Users,
-  Compass,
-  MapPin,
-  UtensilsCrossed,
-  CalendarClock,
-  CalendarCheck,
-  Clock,
-  CheckCircle2,
-  Tag,
-  Percent,
-  Gift,
-  MessagesSquare,
-  Heart,
-  Star,
-} from "lucide-react";
-import FeaturePanelGraphic from "./FeaturePanelGraphic";
+import { Users, Compass, CalendarCheck, Tag, MessagesSquare } from "lucide-react";
+import { CommunityScene, FindScene, NearbyScene, OffersScene, ReserveScene } from "./HomeScenes";
 
 type Panel = {
   bg: string;
@@ -47,18 +32,7 @@ export default function MakeFoodFriends() {
       ctaLabel: "Start exploring",
       ctaText: "text-primary",
       imageFirst: true,
-      graphic: (
-        <FeaturePanelGraphic
-          mainIcon={Users}
-          accentBg="bg-primary/12"
-          accentText="text-primary"
-          satellites={[
-            { icon: MapPin, className: "-left-4 top-6", bg: "bg-secondary", text: "text-white" },
-            { icon: Tag, className: "-right-3 top-2", bg: "bg-brand-turquoise", text: "text-white", delay: 0.4 },
-            { icon: Star, className: "-bottom-3 left-10", bg: "bg-brand-sunny", text: "text-foreground", delay: 0.8 },
-          ]}
-        />
-      ),
+      graphic: <FindScene />,
     },
     {
       bg: "bg-brand-purple",
@@ -71,18 +45,7 @@ export default function MakeFoodFriends() {
       ctaLabel: "Reserve a table",
       ctaText: "text-brand-purple",
       imageFirst: false,
-      graphic: (
-        <FeaturePanelGraphic
-          mainIcon={CalendarCheck}
-          accentBg="bg-brand-purple/12"
-          accentText="text-brand-purple"
-          satellites={[
-            { icon: Clock, className: "-left-3 top-4", bg: "bg-secondary", text: "text-white" },
-            { icon: CheckCircle2, className: "-right-4 top-8", bg: "bg-brand-turquoise", text: "text-white", delay: 0.3 },
-            { icon: Users, className: "-bottom-3 right-6", bg: "bg-primary", text: "text-primary-foreground", delay: 0.7 },
-          ]}
-        />
-      ),
+      graphic: <ReserveScene />,
     },
     {
       bg: "bg-brand-turquoise",
@@ -95,18 +58,7 @@ export default function MakeFoodFriends() {
       ctaLabel: "See today's deals",
       ctaText: "text-brand-turquoise",
       imageFirst: true,
-      graphic: (
-        <FeaturePanelGraphic
-          mainIcon={Tag}
-          accentBg="bg-brand-turquoise/12"
-          accentText="text-brand-turquoise"
-          satellites={[
-            { icon: Percent, className: "-left-4 top-2", bg: "bg-primary", text: "text-primary-foreground" },
-            { icon: Gift, className: "-right-3 top-10", bg: "bg-brand-coral", text: "text-white", delay: 0.5 },
-            { icon: Star, className: "-bottom-4 left-8", bg: "bg-brand-sunny", text: "text-foreground", delay: 0.9 },
-          ]}
-        />
-      ),
+      graphic: <OffersScene />,
     },
     {
       bg: "bg-secondary",
@@ -119,18 +71,7 @@ export default function MakeFoodFriends() {
       ctaLabel: "See what's on",
       ctaText: "text-secondary",
       imageFirst: false,
-      graphic: (
-        <FeaturePanelGraphic
-          mainIcon={MapPin}
-          accentBg="bg-secondary/12"
-          accentText="text-secondary"
-          satellites={[
-            { icon: UtensilsCrossed, className: "-left-4 top-6", bg: "bg-primary", text: "text-primary-foreground" },
-            { icon: CalendarClock, className: "-right-3 top-2", bg: "bg-brand-purple", text: "text-white", delay: 0.4 },
-            { icon: Compass, className: "-bottom-3 left-10", bg: "bg-brand-turquoise", text: "text-white", delay: 0.8 },
-          ]}
-        />
-      ),
+      graphic: <NearbyScene />,
     },
     {
       bg: "bg-brand-coral",
@@ -143,18 +84,7 @@ export default function MakeFoodFriends() {
       ctaLabel: "Join the conversation",
       ctaText: "text-brand-coral",
       imageFirst: true,
-      graphic: (
-        <FeaturePanelGraphic
-          mainIcon={MessagesSquare}
-          accentBg="bg-brand-coral/12"
-          accentText="text-brand-coral"
-          satellites={[
-            { icon: Heart, className: "-left-3 top-6", bg: "bg-primary", text: "text-primary-foreground" },
-            { icon: Star, className: "-right-4 top-2", bg: "bg-brand-sunny", text: "text-foreground", delay: 0.4 },
-            { icon: Users, className: "-bottom-3 left-10", bg: "bg-secondary", text: "text-white", delay: 0.8 },
-          ]}
-        />
-      ),
+      graphic: <CommunityScene />,
     },
   ];
 
@@ -184,7 +114,18 @@ export default function MakeFoodFriends() {
               </Link>
             </motion.div>
 
-            <div className={panel.imageFirst ? "order-1 lg:order-2" : ""}>{panel.graphic}</div>
+            {/* Grows into place but never starts invisible, so it can't look missing. */}
+            <motion.div
+              initial={{ scale: 0.88, rotate: panel.imageFirst ? 3 : -3 }}
+              whileInView={{ scale: 1, rotate: 0 }}
+              viewport={{ once: true, margin: "-80px" }}
+              transition={{ type: "spring", stiffness: 140, damping: 12 }}
+              className={`mx-auto aspect-square w-full max-w-md overflow-hidden rounded-[2.5rem] shadow-2xl shadow-black/25 ring-8 ring-white/25 ${
+                panel.imageFirst ? "order-1 lg:order-2" : ""
+              }`}
+            >
+              {panel.graphic}
+            </motion.div>
           </div>
         </section>
       ))}

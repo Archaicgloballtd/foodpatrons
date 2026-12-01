@@ -138,7 +138,10 @@
   }
   body {
     @apply bg-background text-foreground;
-    /* Soft warm and cool glows so long pages don't read as one flat sheet. */
+    /* Soft warm and cool glows so long pages don't read as one flat sheet. Held
+       still behind the page: tiled, they left a hard line every screen height. */
+    background-attachment: fixed;
+    background-repeat: no-repeat;
     background-image:
       radial-gradient(60rem 30rem at 0% 0%, rgba(255, 196, 46, 0.14), transparent 70%),
       radial-gradient(50rem 32rem at 100% 12%, rgba(255, 61, 113, 0.09), transparent 70%),
@@ -316,4 +319,238 @@
   right: 6px;
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.92);
+}
+
+/* ── Home page scenes ──────────────────────────────────────────────────── */
+/* Used by HomeScenes.tsx. Inside an SVG, "fill-box" makes each piece turn and
+   grow around its own middle rather than the drawing's corner. */
+.sc {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+.sc-turn {
+  animation-name: sc-turn;
+  animation-duration: 40s;
+  animation-timing-function: linear;
+}
+.sc-float {
+  animation-name: sc-float;
+  animation-duration: 3.2s;
+}
+.sc-bob {
+  animation-name: sc-bob;
+  animation-duration: 2.6s;
+}
+.sc-hop {
+  animation-name: sc-hop;
+  animation-duration: 2.2s;
+}
+.sc-ripple {
+  animation-name: sc-ripple;
+  animation-duration: 2.2s;
+  animation-timing-function: ease-out;
+}
+.sc-steam {
+  animation-name: sc-steam;
+  animation-duration: 2.4s;
+}
+.sc-search {
+  animation-name: sc-search;
+  animation-duration: 6s;
+}
+.sc-swing {
+  transform-origin: 50% 0;
+  animation-name: sc-swing;
+  animation-duration: 2.4s;
+}
+.sc-sway {
+  transform-origin: 50% 0;
+  animation-name: sc-sway;
+  animation-duration: 3.6s;
+}
+.sc-flicker {
+  transform-origin: 50% 100%;
+  animation-name: sc-flicker;
+  animation-duration: 0.7s;
+}
+.sc-beat {
+  animation-name: sc-beat;
+  animation-duration: 3s;
+}
+.sc-burst {
+  animation-name: sc-burst;
+  animation-duration: 3s;
+  animation-timing-function: ease-out;
+}
+.sc-lid {
+  animation-name: sc-lid;
+  animation-duration: 3s;
+}
+.sc-coin {
+  animation-name: sc-coin;
+  animation-duration: 2.4s;
+}
+.sc-fall {
+  animation-name: sc-fall;
+  animation-duration: 6s;
+  animation-timing-function: linear;
+}
+.sc-rise {
+  animation-name: sc-rise;
+  animation-duration: 4.4s;
+  animation-timing-function: ease-out;
+}
+.sc-balloon {
+  animation-name: sc-balloon;
+  animation-duration: 7s;
+  animation-timing-function: linear;
+}
+.sc-chat {
+  animation-name: sc-chat;
+  animation-duration: 5s;
+}
+.sc-dot {
+  animation-name: sc-dot;
+  animation-duration: 1.1s;
+}
+/* Clock hands turn around the middle of the clock face, which is their group's 0,0. */
+.sc-hand {
+  animation: sc-turn 4s linear infinite;
+}
+.sc-march {
+  animation: sc-march 0.9s linear infinite;
+}
+/* The same hop for ordinary page icons. */
+.sc-icon-hop {
+  animation: sc-icon-hop 2.4s ease-in-out infinite;
+}
+
+@keyframes sc-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes sc-float {
+  0%, 100% { transform: translateY(0) rotate(-5deg); }
+  50% { transform: translateY(-14px) rotate(5deg); }
+}
+@keyframes sc-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes sc-hop {
+  0%, 45%, 100% { transform: translateY(0); }
+  15% { transform: translateY(-26px); }
+  28% { transform: translateY(0); }
+  36% { transform: translateY(-9px); }
+}
+@keyframes sc-ripple {
+  0% { transform: scale(0.3); opacity: 0.9; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+@keyframes sc-steam {
+  0% { transform: translateY(14px); opacity: 0; }
+  45% { opacity: 0.95; }
+  100% { transform: translateY(-26px); opacity: 0; }
+}
+@keyframes sc-search {
+  0%, 100% { transform: translate(-22px, 6px); }
+  25% { transform: translate(46px, -26px); }
+  50% { transform: translate(104px, 18px); }
+  75% { transform: translate(40px, 40px); }
+}
+@keyframes sc-swing {
+  0%, 100% { transform: rotate(-13deg); }
+  50% { transform: rotate(13deg); }
+}
+@keyframes sc-sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
+}
+@keyframes sc-flicker {
+  0%, 100% { transform: scale(1, 1) rotate(-3deg); }
+  50% { transform: scale(0.82, 1.22) rotate(4deg); }
+}
+@keyframes sc-beat {
+  0%, 30%, 100% { transform: scale(1); }
+  10% { transform: scale(1.16); }
+  18% { transform: scale(0.96); }
+  24% { transform: scale(1.05); }
+}
+/* No resizing in the two below: an emoji that changes size has to be redrawn on
+   every frame, which made slower devices stutter. */
+@keyframes sc-burst {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: 1; }
+  45%, 80% { transform: translate(var(--dx), var(--dy)); opacity: 1; }
+  100% { transform: translate(var(--dx), calc(var(--dy) + 26px)); opacity: 0; }
+}
+@keyframes sc-lid {
+  0%, 46%, 100% { transform: translateY(0) rotate(0); }
+  14% { transform: translateY(-34px) rotate(-9deg); }
+  28% { transform: translateY(0) rotate(0); }
+  37% { transform: translateY(-10px) rotate(4deg); }
+}
+@keyframes sc-coin {
+  0%, 100% { transform: translateY(0) scaleX(1); }
+  25% { transform: translateY(-8px) scaleX(0.15); }
+  50% { transform: translateY(-14px) scaleX(1); }
+  75% { transform: translateY(-8px) scaleX(0.15); }
+}
+@keyframes sc-fall {
+  0% { transform: translateY(-30px) rotate(0); }
+  100% { transform: translateY(430px) rotate(520deg); }
+}
+@keyframes sc-rise {
+  0% { transform: translateY(0); opacity: 0; }
+  14% { opacity: 1; }
+  100% { transform: translateY(-300px); opacity: 0; }
+}
+@keyframes sc-balloon {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(16px, -260px); }
+  100% { transform: translate(-6px, -500px); }
+}
+@keyframes sc-chat {
+  0% { transform: scale(0); }
+  9% { transform: scale(1.14); }
+  15% { transform: scale(0.96); }
+  20%, 90% { transform: scale(1); }
+  100% { transform: scale(0); }
+}
+@keyframes sc-dot {
+  0%, 100% { transform: translateY(0); opacity: 0.35; }
+  50% { transform: translateY(-9px); opacity: 1; }
+}
+@keyframes sc-march {
+  to { stroke-dashoffset: -32; }
+}
+@keyframes sc-icon-hop {
+  0%, 40%, 100% { transform: translateY(0) rotate(0); }
+  12% { transform: translateY(-8px) rotate(-10deg); }
+  24% { transform: translateY(0) rotate(8deg); }
+  32% { transform: translateY(-3px) rotate(0); }
+}
+
+/* Set by HomeScenes.tsx while a picture is off screen. */
+[data-paused] .sc,
+[data-paused] .sc-hand,
+[data-paused] .sc-march {
+  animation-play-state: paused !important;
+}
+
+/* People who ask for less movement get the same pictures, standing still. */
+@media (prefers-reduced-motion: reduce) {
+  .sc,
+  .sc-hand,
+  .sc-march,
+  .sc-icon-hop {
+    animation: none !important;
+  }
+  .sc-burst {
+    transform: translate(var(--dx), var(--dy));
+  }
 }

@@ -13,6 +13,14 @@ const HOW_MANY = 6;
 // Beyond this, calling something "near you" would be misleading.
 const FAR_AWAY_KM = 30;
 
+// Kept to the corners so they never cover the words; phones show only the top two.
+const AROUND: [string, string][] = [
+  ["🍕", "left-4 top-4 sm:left-[9%] sm:top-7"],
+  ["🍔", "right-4 top-4 sm:right-[9%] sm:top-7"],
+  ["🍜", "hidden sm:flex sm:left-[16%] sm:bottom-7"],
+  ["🍰", "hidden sm:flex sm:right-[16%] sm:bottom-7"],
+];
+
 export default function NearYou({
   restaurants,
   location,
@@ -66,17 +74,33 @@ export default function NearYou({
   return (
     <section id="near-you" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-8 sm:px-6">
       {!location || nearest.length === 0 ? (
-        <div className="flex flex-col items-center rounded-3xl border border-border bg-gradient-to-br from-orange-50 to-white px-5 py-7 text-center">
-          <motion.div
-            aria-hidden="true"
-            animate={reduceMotion ? undefined : { y: [0, -18, 0, -7, 0] }}
-            transition={{ duration: 1.1, repeat: Infinity, repeatDelay: 0.7, ease: "easeOut" }}
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/40"
-          >
-            <MapPin className="h-7 w-7" />
-          </motion.div>
-          <h2 className="mt-4 text-xl font-extrabold text-foreground sm:text-2xl">What&apos;s good near you?</h2>
-          <p className="mt-1 max-w-md text-sm text-muted-foreground">
+        <div className="relative flex flex-col items-center overflow-hidden rounded-3xl bg-gradient-to-br from-secondary via-brand-purple to-fuchsia-600 px-5 py-8 text-center text-white shadow-lg shadow-brand-purple/30">
+          {/* Food drifting around the edges. */}
+          {AROUND.map(([emoji, place], i) => (
+            <span
+              key={emoji}
+              aria-hidden="true"
+              style={{ animationDelay: `${i * 0.3}s` }}
+              className={`sc-icon-hop absolute flex h-11 w-11 items-center justify-center rounded-full bg-white text-2xl shadow-lg sm:h-14 sm:w-14 sm:text-3xl ${place}`}
+            >
+              {emoji}
+            </span>
+          ))}
+          <div className="relative flex h-16 w-16 items-center justify-center">
+            {/* Radar rings spreading out from the pin. */}
+            <span aria-hidden="true" className="absolute inset-0 rounded-full bg-brand-sunny/60 motion-safe:animate-ping" />
+            <span aria-hidden="true" className="absolute -inset-3 rounded-full border-2 border-white/30" />
+            <motion.div
+              aria-hidden="true"
+              animate={reduceMotion ? undefined : { y: [0, -18, 0, -7, 0] }}
+              transition={{ duration: 1.1, repeat: Infinity, repeatDelay: 0.7, ease: "easeOut" }}
+              className="relative flex h-16 w-16 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-black/30 ring-4 ring-white"
+            >
+              <MapPin className="h-8 w-8" />
+            </motion.div>
+          </div>
+          <h2 className="mt-5 text-xl font-extrabold sm:text-3xl">What&apos;s good near you?</h2>
+          <p className="mt-1 max-w-md text-sm text-white/90">
             One tap and the closest places pop up right here. Your location is only used on your device to sort by
             distance.
           </p>
@@ -87,12 +111,12 @@ export default function NearYou({
             animate={reduceMotion || locating ? undefined : { scale: [1, 1.07, 1] }}
             transition={{ duration: 0.8, repeat: Infinity, repeatDelay: 1 }}
             whileTap={{ scale: 0.92 }}
-            className="mt-4 rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground shadow-md hover:bg-primary/90 disabled:opacity-60"
+            className="relative mt-4 rounded-full bg-brand-sunny px-6 py-3 text-sm font-extrabold text-foreground shadow-lg hover:brightness-105 disabled:opacity-60"
           >
             {locating ? "Finding places near you…" : "Show restaurants near me"}
           </motion.button>
           {failed && (
-            <p role="alert" className="mt-3 max-w-md text-xs text-red-600">
+            <p role="alert" className="mt-3 max-w-md rounded-xl bg-white px-3 py-2 text-xs text-red-700">
               We couldn&apos;t get your location. Allow location for this site in your browser, or{" "}
               <Link href="/explore" className="font-semibold underline">
                 browse by area

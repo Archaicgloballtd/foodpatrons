@@ -15,6 +15,29 @@ import {
 } from "@/lib/personalization";
 import RestaurantImage from "./RestaurantImage";
 import MeetupsStrip from "./MeetupsStrip";
+import { foodKind } from "@/lib/foodKind";
+import { filterBySearch } from "@/lib/search";
+
+// Two big pictures for the time of day.
+const DAY_EMOJI: Record<DayPart, [string, string]> = {
+  morning: ["☕", "🥐"],
+  lunch: ["🍛", "🥗"],
+  afternoon: ["🧋", "🍰"],
+  dinner: ["🍽️", "🍕"],
+  late: ["🌙", "🍜"],
+};
+
+// One bright look per area tile, cycled in order.
+const AREA_TILES = [
+  "from-orange-500 to-rose-500",
+  "from-violet-600 to-fuchsia-500",
+  "from-teal-600 to-emerald-500",
+  "from-blue-600 to-sky-500",
+  "from-pink-600 to-orange-400",
+  "from-indigo-700 to-violet-500",
+  "from-emerald-700 to-lime-600",
+  "from-red-600 to-amber-500",
+];
 
 function Tile({ restaurant }: { restaurant: Restaurant }) {
   return (
@@ -63,7 +86,14 @@ export default function HomeDiscover({ restaurants }: { restaurants: Restaurant[
       const area = normalizeArea(r.area);
       if (area) counts.set(area, (counts.get(area) ?? 0) + 1);
     }
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+    return (
+      [...counts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 8)
+        // Counted with the same search the tile opens, so the numbers agree.
+        .map(([area]): [string, number] => [area, filterBySearch(restaurants, area).length])
+        .sort((a, b) => b[1] - a[1])
+    );
   }, [restaurants]);
 
   const cuisines = useMemo(() => {
@@ -75,7 +105,9 @@ export default function HomeDiscover({ restaurants }: { restaurants: Restaurant[
     return [...counts.entries()]
       .filter(([, n]) => n >= 3)
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 10);
+      .slice(0, 10)
+      .map(([cuisine]): [string, number] => [cuisine, filterBySearch(restaurants, cuisine).length])
+      .sort((a, b) => b[1] - a[1]);
   }, [restaurants]);
 
   const copy = dayPart ? DAYPART_COPY[dayPart] : null;
@@ -83,30 +115,43 @@ export default function HomeDiscover({ restaurants }: { restaurants: Restaurant[
   return (
     <section className="mx-auto max-w-6xl space-y-10 px-4 py-10 sm:px-6">
       {/* Right-now context: the time, the visitor's name if known, and one-tap ways in */}
-      <div className="rounded-3xl border border-border bg-gradient-to-br from-orange-50 via-white to-purple-50/60 p-5 sm:p-6">
-        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-orange-600 via-rose-600 to-fuchsia-600 p-5 text-white shadow-lg shadow-rose-500/25 sm:p-6">
+        <span aria-hidden="true" className="absolute -right-10 -top-16 h-52 w-52 rounded-full bg-white/15" />
+        <span aria-hidden="true" className="absolute -bottom-20 right-32 h-40 w-40 rounded-full bg-amber-300/25" />
+        <div aria-hidden="true" className="absolute right-4 top-1/2 hidden -translate-y-1/2 items-center gap-3 sm:flex">
+          {DAY_EMOJI[dayPart ?? "lunch"].map((emoji, i) => (
+            <span
+              key={i}
+              style={{ animationDelay: `${i * 0.5}s` }}
+              className="sc-icon-hop flex h-20 w-20 items-center justify-center rounded-full bg-white text-5xl shadow-xl lg:h-24 lg:w-24 lg:text-6xl"
+            >
+              {emoji}
+            </span>
+          ))}
+        </div>
+        <p className="relative flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-amber-200">
           <Clock className="h-3.5 w-3.5" />
           {copy ? copy.greeting : "Hungry?"}
           {user && firstName ? `, ${firstName}` : ""}
         </p>
-        <h2 className="mt-1 text-xl font-extrabold text-foreground sm:text-2xl">
+        <h2 className="relative mt-1 text-xl font-extrabold sm:max-w-[60%] sm:text-2xl">
           {copy ? copy.prompt : "Find a table, a deal, or someone to eat with."}
         </h2>
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="relative mt-4 flex flex-wrap gap-2 sm:max-w-[65%]">
           {(copy?.chips ?? []).map((chip) => (
             <Link
               key={chip.href}
               href={chip.href}
-              className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-transform hover:bg-primary/90 active:scale-95"
+              className="rounded-full bg-white px-4 py-2 text-sm font-bold text-rose-700 shadow transition-transform hover:scale-105 active:scale-95"
             >
               {chip.label}
             </Link>
           ))}
           <Link
             href="/explore"
-            className="flex items-center gap-1.5 rounded-full border border-border bg-white px-4 py-2 text-sm font-semibold text-foreground transition-transform hover:bg-muted active:scale-95"
+            className="flex items-center gap-1.5 rounded-full bg-secondary px-4 py-2 text-sm font-bold text-white shadow transition-transform hover:scale-105 active:scale-95"
           >
-            <MapPin className="h-4 w-4 text-primary" />
+            <MapPin className="h-4 w-4 text-brand-sunny" />
             Near me
           </Link>
         </div>
@@ -154,14 +199,22 @@ export default function HomeDiscover({ restaurants }: { restaurants: Restaurant[
             Browse by area
           </h2>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {areas.map(([area, count]) => (
+            {areas.map(([area, count], i) => (
               <Link
                 key={area}
                 href={`/explore?q=${encodeURIComponent(area)}`}
-                className="rounded-2xl border border-border bg-card p-4 transition-colors hover:border-primary"
+                className={`group relative overflow-hidden rounded-2xl bg-gradient-to-br p-4 text-white shadow-md transition-transform hover:-translate-y-1 hover:shadow-xl active:scale-95 ${AREA_TILES[i % AREA_TILES.length]}`}
               >
-                <p className="font-bold text-foreground">{area}</p>
-                <p className="text-xs text-muted-foreground">
+                <span aria-hidden="true" className="absolute -right-5 -top-5 h-20 w-20 rounded-full bg-white/20" />
+                <span
+                  aria-hidden="true"
+                  style={{ animationDelay: `${i * 0.18}s` }}
+                  className="sc-icon-hop relative mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-white shadow"
+                >
+                  <MapPin className="h-5 w-5 text-primary" />
+                </span>
+                <p className="relative font-extrabold">{area}</p>
+                <p className="relative text-xs font-medium text-white/90">
                   {count} place{count === 1 ? "" : "s"}
                 </p>
               </Link>
@@ -177,15 +230,26 @@ export default function HomeDiscover({ restaurants }: { restaurants: Restaurant[
             What are you craving?
           </h2>
           <div className="mt-3 flex flex-wrap gap-2">
-            {cuisines.map(([cuisine, count]) => (
-              <Link
-                key={cuisine}
-                href={`/explore?q=${encodeURIComponent(cuisine)}`}
-                className="rounded-full border border-border bg-white px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:border-primary hover:text-primary"
-              >
-                {cuisine} <span className="text-muted-foreground">· {count}</span>
-              </Link>
-            ))}
+            {cuisines.map(([cuisine, count], i) => {
+              const kind = foodKind(cuisine, "");
+              return (
+                <Link
+                  key={cuisine}
+                  href={`/explore?q=${encodeURIComponent(cuisine)}`}
+                  style={{ backgroundColor: `${kind.color}17`, borderColor: `${kind.color}55` }}
+                  className="group flex items-center gap-2 rounded-full border-2 py-1.5 pl-1.5 pr-4 text-sm font-bold text-foreground transition-transform hover:-translate-y-0.5 hover:scale-105 active:scale-95"
+                >
+                  <span
+                    aria-hidden="true"
+                    style={{ animationDelay: `${i * 0.15}s` }}
+                    className="sc-icon-hop flex h-8 w-8 items-center justify-center rounded-full bg-white text-lg shadow-sm"
+                  >
+                    {kind.emoji}
+                  </span>
+                  {cuisine} <span className="font-semibold text-muted-foreground">· {count}</span>
+                </Link>
+              );
+            })}
           </div>
         </div>
       )}
