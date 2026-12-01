@@ -10,7 +10,8 @@ import RestaurantMap from "./RestaurantMap";
 import EmptyState from "./EmptyState";
 import LazyMount from "./LazyMount";
 import MeetupsStrip from "./MeetupsStrip";
-import SearchSuggestions from "./SearchSuggestions";
+import { useSearchSuggestions } from "./useSearchSuggestions";
+import { byRating, filterBySearch, parseSearch } from "@/lib/search";
 import { watchGrantedLocation } from "@/lib/geo";
 
 type LocationStatus = "idle" | "loading" | "success" | "error";
@@ -47,20 +48,21 @@ export default function ExploreExperience({
   const [categoryOverride, setCategoryOverride] = useState<string | null>(null);
   const category = categoryOverride ?? initialCategory;
   const [query, setQuery] = useState(initialQuery);
-  const [sortBy, setSortBy] = useState<SortOption>("recommended");
+  // Null until the visitor picks a sort tile; until then the search words decide.
+  const [sortChoice, setSortChoice] = useState<SortOption | null>(null);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+
+  const asked = useMemo(() => parseSearch(query, restaurants), [query, restaurants]);
+  const sortBy: SortOption =
+    sortChoice ?? (asked.best ? "rating" : asked.near && userLocation ? "distance" : "recommended");
+
+  const search = useSearchSuggestions({ query, restaurants, onSearch: runSuggestedSearch });
 
   const filtered = useMemo(() => {
     let list =
       category === "All" ? restaurants : restaurants.filter((r) => restaurantMatchesCategory(r, category));
 
-    const q = query.trim().toLowerCase();
-    if (q) {
-      list = list.filter((r) =>
-        [r.name, r.cuisine, r.area, r.address].some((field) => field?.toLowerCase().includes(q)),
-      );
-    }
+    list = filterBySearch(list, query, asked);
 
     const sorted = [...list];
 
@@ -71,7 +73,7 @@ export default function ExploreExperience({
         : Number.MAX_VALUE;
 
     if (sortBy === "rating") {
-      sorted.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
+      sorted.sort(byRating);
     } else if (sortBy === "name") {
       sorted.sort((a, b) => a.name.localeCompare(b.name));
     } else if (sortBy === "distance" && userLocation) {
@@ -88,7 +90,9 @@ export default function ExploreExperience({
     }
 
     return sorted;
-  }, [restaurants, category, userLocation, query, sortBy]);
+  }, [restaurants, category, userLocation, query, asked, sortBy]);
+
+  const ratedCount = filtered.filter((r) => r.rating).length;
 
   function getDistance(r: Restaurant): number | undefined {
     if (!userLocation || r.latitude === null || r.longitude === null || r.rough_pin) return undefined;
@@ -96,7 +100,7 @@ export default function ExploreExperience({
   }
 
   function handleSortChange(value: SortOption) {
-    setSortBy(value);
+    setSortChoice(value);
     setVisibleCount(PAGE_SIZE);
     if (value === "distance" && !userLocation) handleUseMyLocation();
   }
@@ -108,7 +112,14 @@ export default function ExploreExperience({
 
   function handleQueryChange(value: string) {
     setQuery(value);
+    setSortChoice(null);
     setVisibleCount(PAGE_SIZE);
+  }
+
+  // A suggestion is a complete search, so it replaces any filter chip too.
+  function runSuggestedSearch(value: string) {
+    handleQueryChange(value);
+    setCategoryOverride("All");
   }
 
   function handleUseMyLocation() {
@@ -166,12 +177,15 @@ export default function ExploreExperience({
             <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
             <input
               type="text"
+              enterKeyHint="search"
               value={query}
               onChange={(e) => handleQueryChange(e.target.value)}
-              onFocus={() => setSuggestionsOpen(true)}
-              onBlur={() => setSuggestionsOpen(false)}
-              placeholder="Search food, restaurant, offer, or area"
-              className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+              {...search.inputProps}
+              onFocus={search.openSuggestions}
+              onBlur={search.closeSuggestions}
+              aria-label="Search food, restaurant, or area"
+              placeholder="Try “Gulshan best rated”"
+              className="w-full min-w-0 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
             {query && (
               <button
@@ -183,7 +197,7 @@ export default function ExploreExperience({
                 Clear
               </button>
             )}
-            <SearchSuggestions query={query} restaurants={restaurants} visible={suggestionsOpen} onSelect={() => setSuggestionsOpen(false)} />
+            {search.dropdown}
           </div>
         </div>
         {locationStatus === "error" && (
@@ -247,6 +261,21 @@ export default function ExploreExperience({
             {filtered.length} restaurant{filtered.length === 1 ? "" : "s"}
             {category !== "All" ? ` · ${categories.find((c) => c.key === category)?.label ?? category}` : ""}
           </h2>
+
+          {query && asked.best && filtered.length > 0 && (
+            <p role="status" className="mt-2 rounded-xl bg-brand-sunny/15 px-3 py-2 text-sm text-foreground">
+              {ratedCount === 0
+                ? "None of these places has a rating yet, so there's no “best” to show. They're listed A–Z."
+                : ratedCount === filtered.length
+                  ? "Highest rated first."
+                  : `Highest rated first. Only ${ratedCount} of these ${filtered.length} places ${ratedCount === 1 ? "has" : "have"} a rating so far.`}
+            </p>
+          )}
+          {query && asked.cheap && (
+            <p role="status" className="mt-2 text-xs text-muted-foreground">
+              Showing places listed in the lowest price band (৳). Places with no price listed are left out.
+            </p>
+          )}
 
           {/* Sort tiles — tap to arrange, instead of a dropdown */}
           <div className="mt-3 mb-4 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

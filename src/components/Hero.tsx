@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { MapPin, Search, Sparkles, Compass } from "lucide-react";
 import CategoryChips from "./CategoryChips";
-import SearchSuggestions from "./SearchSuggestions";
+import { useSearchSuggestions } from "./useSearchSuggestions";
+import { useSearchAttention } from "./useSearchAttention";
 import { useSession } from "@/lib/auth";
 import type { Restaurant } from "@/lib/restaurants";
 
@@ -26,7 +27,24 @@ export default function Hero({
   const router = useRouter();
   const [locationStatus, setLocationStatus] = useState<LocationStatus>("idle");
   const [searchQuery, setSearchQuery] = useState("");
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  // Once someone has touched the search bar it stops asking for attention.
+  const [searchUsed, setSearchUsed] = useState(false);
+  const searchRef = useRef<HTMLFormElement>(null);
+  const { controls, restingShadow, placeholder } = useSearchAttention(searchRef, searchUsed);
+
+  function runSearch(query: string) {
+    const q = query.trim();
+    router.push(q ? `/explore?q=${encodeURIComponent(q)}` : "/explore");
+  }
+
+  const search = useSearchSuggestions({
+    query: searchQuery,
+    restaurants,
+    onSearch: (query) => {
+      setSearchQuery(query);
+      runSearch(query);
+    },
+  });
   const { user, profile } = useSession();
   const firstName = profile?.full_name?.trim().split(/\s+/)[0];
 
@@ -53,14 +71,25 @@ export default function Hero({
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const q = searchQuery.trim();
-    router.push(q ? `/explore?q=${encodeURIComponent(q)}` : "/explore");
+    search.closeSuggestions();
+    runSearch(searchQuery);
+  }
+
+  function handleSearchFocus() {
+    setSearchUsed(true);
+    search.openSuggestions();
+    // Lift the box when the list wouldn't fit under it. On phones always, because
+    // the keyboard is about to cover the lower half of the screen.
+    const box = searchRef.current?.getBoundingClientRect();
+    if (box && (window.innerWidth < 640 || box.bottom + 410 > window.innerHeight)) {
+      searchRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }
 
   return (
     // Generous top padding on purpose: the group photo's faces sit at the top
     // of the backdrop, and the heading starts below them instead of over them.
-    <section className="relative overflow-hidden border-b border-border bg-[linear-gradient(90deg,#cd5a38,#232a6e_35%,#232a6e_65%,#f2740f)] px-4 pb-0 pt-44 text-center sm:px-6 sm:pt-52">
+    <section className="relative overflow-x-clip border-b border-border bg-[linear-gradient(90deg,#cd5a38,#232a6e_35%,#232a6e_65%,#f2740f)] px-4 pb-0 pt-44 text-center sm:px-6 sm:pt-52">
       {/* Brand poster as the hero backdrop. The file is pre-cropped to just
           the group photo (the poster's own headline and app-store badges are
           cut off) so it stays clean at any screen width. */}
@@ -110,23 +139,26 @@ export default function Hero({
           Discover nearby restaurants, live offers, and tables in a few clicks.
         </motion.p>
 
-        {/* Search bar */}
+        {/* Search bar. It pops to catch the eye; see useSearchAttention. */}
         <motion.form
-          initial={{ opacity: 0, scale: 0.92 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.45, delay: 0.25 }}
-          className="relative mx-auto mt-7 flex max-w-lg items-center gap-2 rounded-full border border-border bg-white p-1.5 pl-4 shadow-md shadow-primary/5"
+          ref={searchRef}
+          initial={{ opacity: 0, scale: 0.92, boxShadow: restingShadow }}
+          animate={controls}
+          className="relative z-30 mx-auto mt-7 flex max-w-lg scroll-mt-20 items-center gap-2 rounded-full border-2 border-primary/60 bg-white p-1.5 pl-4 focus-within:border-primary"
           onSubmit={handleSearchSubmit}
         >
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <Search className="h-5 w-5 shrink-0 text-primary" />
           <input
             type="text"
+            enterKeyHint="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            onFocus={() => setSuggestionsOpen(true)}
-            onBlur={() => setSuggestionsOpen(false)}
-            placeholder="Search food, restaurant, offer, or area"
-            className="w-full flex-1 bg-transparent py-2.5 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+            {...search.inputProps}
+            onFocus={handleSearchFocus}
+            onBlur={search.closeSuggestions}
+            aria-label="Search food, restaurant, or area"
+            placeholder={placeholder}
+            className="w-full min-w-0 flex-1 bg-transparent py-2.5 text-sm text-foreground outline-none placeholder:text-muted-foreground"
           />
           <button
             type="submit"
@@ -134,12 +166,7 @@ export default function Hero({
           >
             Search
           </button>
-          <SearchSuggestions
-            query={searchQuery}
-            restaurants={restaurants}
-            visible={suggestionsOpen}
-            onSelect={() => setSuggestionsOpen(false)}
-          />
+          {search.dropdown}
         </motion.form>
 
         {/* Use my location + Explore offers */}

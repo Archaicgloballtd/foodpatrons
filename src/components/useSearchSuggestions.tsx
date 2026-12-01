@@ -1,0 +1,156 @@
+"use client";
+
+import { useId, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { MapPin, Search, Star, Utensils, Wallet, type LucideIcon } from "lucide-react";
+import { buildSuggestions, type Searchable, type Suggestion } from "@/lib/search";
+
+const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
+  area: { icon: MapPin, tone: "bg-accent text-accent-foreground" },
+  best: { icon: Star, tone: "bg-brand-sunny/25 text-amber-700" },
+  food: { icon: Utensils, tone: "bg-brand-purple/12 text-brand-purple" },
+  budget: { icon: Wallet, tone: "bg-brand-turquoise/12 text-brand-turquoise" },
+  text: { icon: Search, tone: "bg-muted text-muted-foreground" },
+  place: { icon: Utensils, tone: "bg-muted text-muted-foreground" },
+};
+
+/** Bolds the part of a suggestion that matches what has been typed. */
+function Highlight({ text, query }: { text: string; query: string }) {
+  const q = query.trim().toLowerCase();
+  const at = q ? text.toLowerCase().indexOf(q) : -1;
+  if (at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <span className="font-extrabold text-primary">{text.slice(at, at + q.length)}</span>
+      {text.slice(at + q.length)}
+    </>
+  );
+}
+
+/**
+ * The drop-down under a search box: areas, "best rated", food types and
+ * restaurant names. Spread `inputProps` onto the input and place `dropdown`
+ * inside a positioned wrapper around it. Works with arrows, Enter and Escape.
+ */
+export function useSearchSuggestions({
+  query,
+  restaurants,
+  onSearch,
+}: {
+  query: string;
+  restaurants: Searchable[];
+  /** Run a suggested search. */
+  onSearch: (query: string) => void;
+}) {
+  const router = useRouter();
+  const listId = useId();
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+
+  const suggestions = useMemo(() => (open ? buildSuggestions(restaurants, query) : []), [open, restaurants, query]);
+  const showing = open && suggestions.length > 0;
+
+  function choose(suggestion: Suggestion) {
+    setOpen(false);
+    setActive(-1);
+    (document.activeElement as HTMLElement | null)?.blur();
+    if (suggestion.kind === "place") router.push(`/restaurant/${suggestion.id}`);
+    else onSearch(suggestion.query);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Escape") {
+      setOpen(false);
+    } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && suggestions.length > 0) {
+      e.preventDefault();
+      setOpen(true);
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      const next = active < 0 ? (step > 0 ? 0 : suggestions.length - 1) : (active + step + suggestions.length) % suggestions.length;
+      setActive(next);
+      document.getElementById(`${listId}-${next}`)?.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter") {
+      if (showing && suggestions[active]) {
+        e.preventDefault();
+        choose(suggestions[active]);
+      } else {
+        setOpen(false);
+      }
+    }
+  }
+
+  const inputProps = {
+    role: "combobox" as const,
+    "aria-expanded": showing,
+    "aria-controls": listId,
+    "aria-autocomplete": "list" as const,
+    "aria-activedescendant": showing && active >= 0 ? `${listId}-${active}` : undefined,
+    autoComplete: "off",
+    onKeyDown,
+    onClick: () => setOpen(true),
+    onInput: () => {
+      setOpen(true);
+      setActive(-1);
+    },
+  };
+
+  const dropdown = showing ? (
+    <div
+      id={listId}
+      role="listbox"
+      aria-label="Search suggestions"
+      className="absolute left-0 right-0 top-full z-40 mt-2 max-h-80 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-white py-1.5 text-left shadow-2xl shadow-secondary/25 sm:max-h-96"
+    >
+      {!query.trim() && (
+        <p className="px-4 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+          Popular searches
+        </p>
+      )}
+      {suggestions.map((s, i) => {
+        const { icon: Icon, tone } = ICONS[s.kind === "place" ? "place" : s.icon];
+        const firstPlace = s.kind === "place" && (i === 0 || suggestions[i - 1].kind !== "place");
+        return (
+          <div key={s.kind === "place" ? s.id : s.query} role="presentation">
+            {firstPlace && (
+              <p className="mt-1 border-t border-border px-4 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                Restaurants
+              </p>
+            )}
+            <button
+              id={`${listId}-${i}`}
+              type="button"
+              role="option"
+              aria-selected={i === active}
+              tabIndex={-1}
+              // Keeps the input focused, so the list is still there when the click lands.
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setActive(i)}
+              onClick={() => choose(s)}
+              className={`flex w-full items-center gap-3 px-4 py-2 text-left text-sm ${i === active ? "bg-muted" : ""}`}
+            >
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${tone}`}>
+                <Icon className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold text-foreground">
+                  <Highlight text={s.label} query={query} />
+                </span>
+                {s.detail && <span className="block truncate text-xs font-normal text-muted-foreground">{s.detail}</span>}
+              </span>
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  ) : null;
+
+  return {
+    inputProps,
+    dropdown,
+    openSuggestions: () => setOpen(true),
+    closeSuggestions: () => {
+      setOpen(false);
+      setActive(-1);
+    },
+  };
+}
