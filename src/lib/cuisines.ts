@@ -22,8 +22,7 @@ export const CUISINES: Cuisine[] = [
   { key: "japanese", label: "Japanese", emoji: "🍣", match: /japanese|sushi|ramen/, words: ["japanese", "sushi", "ramen"] },
   { key: "korean", label: "Korean", emoji: "🥘", match: /korean/, words: ["korean"] },
   { key: "asian", label: "Pan-Asian", emoji: "🥢", match: /asian|indonesian|sri lankan|tibetan|vietnam|bokhara/, words: ["pan asian", "asian"] },
-  { key: "italian", label: "Italian", emoji: "🍝", match: /italian|pasta|pizzeria/, words: ["italian", "pasta"] },
-  { key: "pizza", label: "Pizza", emoji: "🍕", match: /pizza/, words: ["pizzas", "pizza", "pizzeria"] },
+  { key: "italian", label: "Italian & pizza", emoji: "🍕", match: /italian|pasta|pizza|pizzeria/, words: ["italian", "pasta", "pizzas", "pizza", "pizzeria"] },
   { key: "burgers", label: "Burgers & sandwiches", emoji: "🍔", match: /burger|sandwich|subs\b|wrap/, words: ["burgers", "burger", "sandwiches", "sandwich"] },
   { key: "fastfood", label: "Fast food", emoji: "🍟", match: /fast[- ]?food|fried chicken|peri-peri|broast|snack|street[- ]?food/, words: ["fast food", "fried chicken", "street food", "snacks"] },
   { key: "continental", label: "Continental & Western", emoji: "🥩", match: /continental|western|european|french|spanish|portuguese|mexican|american|argentin|brazilian|gastropub|bistro|bar & restaurant/, words: ["continental", "western", "european", "mexican", "american"] },
@@ -41,20 +40,38 @@ export const CUISINE_BY_KEY = new Map(CUISINES.map((c) => [c.key, c]));
 
 export type CuisineSubject = { name: string; cuisine: string | null; tags?: string[] | null };
 
+// Dish words in a name are a strong clue even when the cuisine label says something else
+// ("Pizza Hut" filed as fast food, "Kacchi Bhai" as Bangladeshi).
+const NAME_HINTS: [string, RegExp][] = [
+  ["italian", /pizza/],
+  ["burgers", /burger/],
+  ["biryani", /biryani|biriyani|kacchi|tehari/],
+  ["grill", /bbq|barbe(que|cue)|kebab|kabab|steak|grill/],
+  ["japanese", /sushi|ramen/],
+  ["cafe", /cafe|café|coffee/],
+  ["bakery", /bakery|patisserie/],
+  ["seafood", /sea ?food/],
+  ["fastfood", /fried chicken/],
+];
+
 const cache = new Map<string, string[]>();
 
-/** The groups a restaurant belongs to, from its cuisine text (and its name when that says nothing). */
+/** The groups a restaurant belongs to, from its cuisine text, plus dish words in its name. */
 export function cuisinesOf(r: CuisineSubject): string[] {
-  const id = `${r.cuisine ?? ""}|${(r.tags ?? []).join(",")}|${r.cuisine ? "" : r.name}`;
+  const id = `${r.name}|${r.cuisine ?? ""}|${(r.tags ?? []).join(",")}`;
   const known = cache.get(id);
   if (known) return known;
 
   const find = (text: string) => CUISINES.filter((c) => c.match.test(text)).map((c) => c.key);
-  let keys = find((r.cuisine ?? "").toLowerCase());
-  if (keys.length === 0) keys = find(r.name.toLowerCase());
-  if ((r.tags ?? []).includes("buffet") && !keys.includes("buffet")) keys = [...keys, "buffet"];
-  cache.set(id, keys);
-  return keys;
+  const keys = new Set(find((r.cuisine ?? "").toLowerCase()));
+  const name = r.name.toLowerCase();
+  // With no cuisine label to go on, the whole name is read; otherwise only the dish words.
+  if (keys.size === 0) find(name).forEach((k) => keys.add(k));
+  for (const [key, pattern] of NAME_HINTS) if (pattern.test(name)) keys.add(key);
+  if ((r.tags ?? []).includes("buffet")) keys.add("buffet");
+  const result = [...keys];
+  cache.set(id, result);
+  return result;
 }
 
 /** Rooftop is a place feature rather than a cuisine, but it is searched the same way. */
