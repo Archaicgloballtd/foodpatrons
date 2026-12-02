@@ -9,7 +9,7 @@ import { MapPin, Clock, Tag, ArrowRight } from "lucide-react";
 import type { Restaurant } from "@/lib/restaurants";
 import { distanceKm } from "@/lib/restaurants";
 import { foodKind, restaurantPhoto, type FoodKind } from "@/lib/foodKind";
-import { useOpenNow } from "@/lib/openingHours";
+import { useOpenNow } from "@/lib/useOpenNow";
 import { clusterPoints, mainGroup } from "@/lib/mapPoints";
 import RatingBadge from "./RatingBadge";
 import RestaurantImage from "./RestaurantImage";

@@ -3,6 +3,7 @@ import ExploreExperience from "@/components/ExploreExperience";
 import Footer from "@/components/Footer";
 import AdSlotList from "@/components/AdSlotList";
 import { getCachedRestaurants } from "@/lib/restaurantsCache";
+import { filtersFromParams } from "@/lib/filters";
 
 export const metadata = {
   title: "Explore — foodpatrons",
@@ -12,10 +13,11 @@ export const metadata = {
 export default async function ExplorePage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; q?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { restaurants, error } = await getCachedRestaurants();
-  const { category, q } = await searchParams;
+  const params = await searchParams;
+  const text = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
   return (
     <div className="flex flex-1 flex-col">
@@ -24,8 +26,10 @@ export default async function ExplorePage({
         <ExploreExperience
           restaurants={restaurants}
           error={error}
-          initialCategory={category ?? "All"}
-          initialQuery={q ?? ""}
+          initialCategory={text(params.category) ?? "All"}
+          initialQuery={text(params.q) ?? ""}
+          initialFilters={filtersFromParams(params)}
+          initialSort={text(params.sort) ?? null}
           topAd={<AdSlotList slot="explore_top" />}
           sidebarAd={<AdSlotList slot="sidebar" />}
           cardAd={<AdSlotList slot="restaurant_card" />}

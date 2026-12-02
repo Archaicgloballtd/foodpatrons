@@ -12,7 +12,7 @@ import RatingBadge from "./RatingBadge";
 import BudgetBadge from "./BudgetBadge";
 import RestaurantImage from "./RestaurantImage";
 import { restaurantPhoto } from "@/lib/foodKind";
-import { useOpenNow } from "@/lib/openingHours";
+import { useOpenNow } from "@/lib/useOpenNow";
 import ReservationModal from "./ReservationModal";
 import ClaimOfferModal from "./ClaimOfferModal";
 

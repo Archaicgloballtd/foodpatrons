@@ -50,6 +50,16 @@ export const DISTRICT_CENTROIDS: { name: string; lat: number; lng: number }[] = 
   { name: "Mymensingh", lat: 24.7471, lng: 90.4203 },
 ];
 
+/** Like nearestDistrict, but null when the point is too far from every city to belong to one. */
+export function districtWithin(location: { lat: number; lng: number }, maxKm: number): string | null {
+  let best: { name: string; km: number } | null = null;
+  for (const c of DISTRICT_CENTROIDS) {
+    const km = haversineKm(location, c);
+    if (!best || km < best.km) best = { name: c.name, km };
+  }
+  return best && best.km <= maxKm ? best.name : null;
+}
+
 export function nearestDistrict(location: { lat: number; lng: number }): string {
   let closest = DISTRICT_CENTROIDS[0];
   let closestDist = Infinity;

@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import { MapPin, Search, Sparkles, Star, ArrowDownAZ } from "lucide-react";
+import { MapPin, Search, Sparkles, Star, ArrowDownAZ, SlidersHorizontal, Wallet, X } from "lucide-react";
 import type { Restaurant } from "@/lib/restaurants";
 import { distanceKm } from "@/lib/restaurants";
 import { categories, restaurantMatchesCategory } from "@/lib/categories";
@@ -13,9 +13,21 @@ import MeetupsStrip from "./MeetupsStrip";
 import { useSearchSuggestions } from "./useSearchSuggestions";
 import { byRating, filterBySearch, parseSearch } from "@/lib/search";
 import { watchGrantedLocation } from "@/lib/geo";
+import { CUISINE_BY_KEY } from "@/lib/cuisines";
+import {
+  BUDGETS,
+  NO_FILTERS,
+  applyFilters,
+  countFacets,
+  countFilters,
+  describePlaces,
+  filtersToParams,
+  type Filters,
+} from "@/lib/filters";
+import FilterPanel from "./FilterPanel";
 
 type LocationStatus = "idle" | "loading" | "success" | "error";
-type SortOption = "recommended" | "rating" | "distance" | "name";
+type SortOption = "recommended" | "rating" | "distance" | "name" | "price";
 
 const PAGE_SIZE = 24;
 
@@ -23,8 +35,11 @@ const SORT_OPTIONS: { value: SortOption; label: string; icon: typeof Sparkles }[
   { value: "recommended", label: "Recommended", icon: Sparkles },
   { value: "distance", label: "Nearest", icon: MapPin },
   { value: "rating", label: "Top rated", icon: Star },
+  { value: "price", label: "Lowest price", icon: Wallet },
   { value: "name", label: "A–Z", icon: ArrowDownAZ },
 ];
+
+const SORT_VALUES = SORT_OPTIONS.map((o) => o.value);
 
 export default function ExploreExperience({
   restaurants,
@@ -34,6 +49,8 @@ export default function ExploreExperience({
   cardAd,
   initialCategory = "All",
   initialQuery = "",
+  initialFilters = NO_FILTERS,
+  initialSort = null,
 }: {
   restaurants: Restaurant[];
   error: string | null;
@@ -42,6 +59,8 @@ export default function ExploreExperience({
   cardAd?: ReactNode;
   initialCategory?: string;
   initialQuery?: string;
+  initialFilters?: Filters;
+  initialSort?: string | null;
 }) {
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [locationStatus, setLocationStatus] = useState<LocationStatus>("idle");
@@ -49,7 +68,11 @@ export default function ExploreExperience({
   const category = categoryOverride ?? initialCategory;
   const [query, setQuery] = useState(initialQuery);
   // Null until the visitor picks a sort tile; until then the search words decide.
-  const [sortChoice, setSortChoice] = useState<SortOption | null>(null);
+  const [sortChoice, setSortChoice] = useState<SortOption | null>(
+    SORT_VALUES.includes(initialSort as SortOption) ? (initialSort as SortOption) : null,
+  );
+  const [filters, setFilters] = useState<Filters>(initialFilters);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const asked = useMemo(() => parseSearch(query, restaurants), [query, restaurants]);
@@ -58,13 +81,22 @@ export default function ExploreExperience({
 
   const search = useSearchSuggestions({ query, restaurants, onSearch: runSuggestedSearch });
 
+  // What each place offers, worked out once. Filters, their counts and the
+  // results all read from this.
+  const traits = useMemo(() => describePlaces(restaurants), [restaurants]);
+
+  // Everything the quick chips and the search box allow; the filter panel narrows this further.
+  const base = useMemo(() => {
+    const list = category === "All" ? restaurants : restaurants.filter((r) => restaurantMatchesCategory(r, category));
+    return filterBySearch(list, query, asked);
+  }, [restaurants, category, query, asked]);
+
+  const counts = useMemo(() => countFacets(base, traits, filters), [base, traits, filters]);
+  const matched = useMemo(() => applyFilters(base, traits, filters), [base, traits, filters]);
+  const filterCount = countFilters(filters);
+
   const filtered = useMemo(() => {
-    let list =
-      category === "All" ? restaurants : restaurants.filter((r) => restaurantMatchesCategory(r, category));
-
-    list = filterBySearch(list, query, asked);
-
-    const sorted = [...list];
+    const sorted = [...matched];
 
     // Places without a trustworthy pin sort after everything with a real distance.
     const away = (r: Restaurant) =>
@@ -76,6 +108,10 @@ export default function ExploreExperience({
       sorted.sort(byRating);
     } else if (sortBy === "name") {
       sorted.sort((a, b) => a.name.localeCompare(b.name));
+    } else if (sortBy === "price") {
+      // Cheapest band first; places with no price listed go last.
+      const band = (r: Restaurant) => (r.price_range ? r.price_range.length : 9);
+      sorted.sort((a, b) => band(a) - band(b) || a.name.localeCompare(b.name));
     } else if (sortBy === "distance" && userLocation) {
       sorted.sort((a, b) => away(a) - away(b));
     } else if (sortBy === "recommended") {
@@ -90,9 +126,29 @@ export default function ExploreExperience({
     }
 
     return sorted;
-  }, [restaurants, category, userLocation, query, asked, sortBy]);
+  }, [matched, userLocation, sortBy]);
 
   const ratedCount = filtered.filter((r) => r.rating).length;
+
+  // One removable chip per choice that's switched on.
+  const activeChips: { id: string; label: string; remove: () => void }[] = [
+    ...filters.cuisines.map((k) => ({
+      id: `cuisine-${k}`,
+      label: `${CUISINE_BY_KEY.get(k)?.emoji ?? ""} ${CUISINE_BY_KEY.get(k)?.label ?? k}`.trim(),
+      remove: () => changeFilters({ ...filters, cuisines: filters.cuisines.filter((v) => v !== k) }),
+    })),
+    ...filters.cities.map((c) => ({ id: `city-${c}`, label: c, remove: () => changeFilters({ ...filters, cities: filters.cities.filter((v) => v !== c) }) })),
+    ...filters.areas.map((a) => ({ id: `area-${a}`, label: a, remove: () => changeFilters({ ...filters, areas: filters.areas.filter((v) => v !== a) }) })),
+    ...filters.budgets.map((b) => ({
+      id: `budget-${b}`,
+      label: `${BUDGETS.find((x) => x.value === b)?.label ?? b} prices`,
+      remove: () => changeFilters({ ...filters, budgets: filters.budgets.filter((v) => v !== b) }),
+    })),
+    ...(filters.open ? [{ id: "open", label: "Open now", remove: () => changeFilters({ ...filters, open: false }) }] : []),
+    ...(filters.offers ? [{ id: "offers", label: "Has an offer", remove: () => changeFilters({ ...filters, offers: false }) }] : []),
+    ...(filters.rooftop ? [{ id: "rooftop", label: "Rooftop", remove: () => changeFilters({ ...filters, rooftop: false }) }] : []),
+    ...(filters.rated ? [{ id: "rated", label: "Rated only", remove: () => changeFilters({ ...filters, rated: false }) }] : []),
+  ];
 
   function getDistance(r: Restaurant): number | undefined {
     if (!userLocation || r.latitude === null || r.longitude === null || r.rough_pin) return undefined;
@@ -110,6 +166,23 @@ export default function ExploreExperience({
     setVisibleCount(PAGE_SIZE);
   }
 
+  function changeFilters(next: Filters) {
+    setFilters(next);
+    setVisibleCount(PAGE_SIZE);
+  }
+
+  // Keep the page address in step with the search and filters, so a link or the
+  // back button brings the same results back.
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    if (category !== "All") params.set("category", category);
+    for (const [key, value] of Object.entries(filtersToParams(filters))) params.set(key, value);
+    if (sortChoice) params.set("sort", sortChoice);
+    const text = params.toString();
+    window.history.replaceState(window.history.state, "", text ? `?${text}` : window.location.pathname);
+  }, [query, category, filters, sortChoice]);
+
   function handleQueryChange(value: string) {
     setQuery(value);
     setSortChoice(null);
@@ -120,6 +193,7 @@ export default function ExploreExperience({
   function runSuggestedSearch(value: string) {
     handleQueryChange(value);
     setCategoryOverride("All");
+    setFilters(NO_FILTERS);
   }
 
   function handleUseMyLocation() {
@@ -199,6 +273,23 @@ export default function ExploreExperience({
             )}
             {search.dropdown}
           </div>
+          <button
+            type="button"
+            onClick={() => setPanelOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={filterCount ? `Filters, ${filterCount} on` : "Filters"}
+            className={`relative flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border-2 px-3 text-sm font-bold transition-transform active:scale-95 sm:px-4 ${
+              filterCount ? "border-primary bg-primary text-primary-foreground" : "border-primary text-primary hover:bg-primary/10"
+            }`}
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            <span className="hidden sm:inline">Filters</span>
+            {filterCount > 0 && (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-xs font-extrabold text-primary">
+                {filterCount}
+              </span>
+            )}
+          </button>
         </div>
         {locationStatus === "error" && (
           <p className="mx-auto mt-2 max-w-6xl text-xs font-medium text-destructive">
@@ -262,6 +353,30 @@ export default function ExploreExperience({
             {category !== "All" ? ` · ${categories.find((c) => c.key === category)?.label ?? category}` : ""}
           </h2>
 
+          {filterCount > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-2" aria-label="Filters in use">
+              {activeChips.map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={chip.remove}
+                  aria-label={`Remove filter: ${chip.label}`}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 py-1 pl-3 pr-2 text-xs font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
+                >
+                  {chip.label}
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => changeFilters(NO_FILTERS)}
+                className="px-1 text-xs font-bold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+              >
+                Clear filters
+              </button>
+            </div>
+          )}
+
           {query && asked.best && filtered.length > 0 && (
             <p role="status" className="mt-2 rounded-xl bg-brand-sunny/15 px-3 py-2 text-sm text-foreground">
               {ratedCount === 0
@@ -271,9 +386,9 @@ export default function ExploreExperience({
                   : `Highest rated first. Only ${ratedCount} of these ${filtered.length} places ${ratedCount === 1 ? "has" : "have"} a rating so far.`}
             </p>
           )}
-          {query && asked.cheap && (
+          {((query && asked.budgets.length > 0) || filters.budgets.length > 0) && (
             <p role="status" className="mt-2 text-xs text-muted-foreground">
-              Showing places listed in the lowest price band (৳). Places with no price listed are left out.
+              Showing {[...new Set([...(query ? asked.budgets : []), ...filters.budgets])].map((b) => BUDGETS.find((x) => x.value === b)?.label ?? b).join(" or ").toLowerCase()} places, by the price band each lists. Places with no price listed are left out.
             </p>
           )}
 
@@ -299,11 +414,43 @@ export default function ExploreExperience({
 
           {error && <EmptyState mascot="sad" title="Couldn't load restaurants" description={error} />}
           {!error && filtered.length === 0 && (
-            <EmptyState
-              mascot="search"
-              title={query ? `No matches for "${query}"` : "No restaurants match this filter"}
-              description={query ? "Try a different search term or category." : "Try a different category."}
-            />
+            <>
+              <EmptyState
+                mascot="search"
+                title={
+                  filterCount > 0
+                    ? "No restaurants match all of these filters"
+                    : query
+                      ? `No matches for "${query}"`
+                      : "No restaurants match this filter"
+                }
+                description={
+                  filterCount > 0
+                    ? "Try removing one, or clear them all."
+                    : query
+                      ? "Try a different search term or category."
+                      : "Try a different category."
+                }
+              />
+              {filterCount > 0 && (
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => changeFilters(NO_FILTERS)}
+                    className="rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary/90"
+                  >
+                    Clear filters
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPanelOpen(true)}
+                    className="rounded-full border-2 border-primary px-5 py-2 text-sm font-bold text-primary hover:bg-primary/10"
+                  >
+                    Change filters
+                  </button>
+                </div>
+              )}
+            </>
           )}
           {filtered.length > 0 && (
             <>
@@ -332,6 +479,17 @@ export default function ExploreExperience({
 
         {sidebarAd && <div className="mt-6">{sidebarAd}</div>}
       </div>
+
+      {panelOpen && (
+        <FilterPanel
+          filters={filters}
+          onChange={changeFilters}
+          counts={counts}
+          resultCount={matched.length}
+          totalPlaces={base.length}
+          onClose={() => setPanelOpen(false)}
+        />
+      )}
     </div>
   );
 }

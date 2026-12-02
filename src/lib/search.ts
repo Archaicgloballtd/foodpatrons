@@ -1,7 +1,8 @@
-// Understands searches like "pizza in Gulshan" or "Gulshan best rated", and
+// Understands searches like "thai in Gulshan" or "Gulshan best rated", and
 // builds the suggestions shown while typing. The suggestion list and the
 // Explore results both read a search the same way, so the counts always agree.
 import { restaurantMatchesCategory } from "./categories";
+import { CUISINES, CUISINE_BY_KEY, cuisinesOf, isRooftop } from "./cuisines";
 import type { Restaurant } from "./restaurants";
 
 export type Searchable = Pick<
@@ -41,25 +42,23 @@ function remove(text: string, phrase: string): string {
 
 // ───────────────────────── what a search can ask for ─────────────────────────
 
-/** Category key → how it's written in a suggestion, and the words that mean it. */
-const FOODS: { key: string; label: string; words: string[] }[] = [
-  { key: "cafe", label: "Cafes", words: ["cafes", "cafe", "coffee shop", "coffee"] },
-  { key: "pizza", label: "Pizza", words: ["pizzas", "pizza", "pizzeria"] },
-  { key: "burger", label: "Burgers", words: ["burgers", "burger"] },
-  { key: "rice", label: "Biryani & rice", words: ["biryani rice", "rice biryani", "biryani", "biriyani", "rice"] },
-  { key: "steak", label: "Steak & grill", words: ["steak grill", "steaks", "steak", "bbq", "barbecue", "grill"] },
-  { key: "noodles", label: "Noodles", words: ["noodles", "noodle"] },
-  { key: "seafood", label: "Seafood", words: ["seafood", "sea food"] },
-  { key: "dessert", label: "Desserts", words: ["desserts", "dessert", "sweets"] },
-  { key: "buffet", label: "Buffets", words: ["buffets", "buffet"] },
-  { key: "rooftop", label: "Rooftops", words: ["rooftops", "rooftop", "roof top"] },
-];
-
 const BEST = ["best rated", "top rated", "highest rated", "best", "top", "rated"];
-const CHEAP = ["budget friendly", "low price", "affordable", "budget", "cheap"];
 const NEAR = ["near me", "nearby"];
 const OPEN = ["open now"];
-const FILLER = ["in", "at", "the", "near", "around", "restaurants", "restaurant", "places", "place", "food", "foods", "and"];
+const FILLER = ["in", "at", "the", "near", "around", "restaurants", "restaurant", "places", "place", "food", "foods", "and", "by", "cuisine", "cuisines", "type", "types"];
+
+/** The three price bands, and the words that ask for each. */
+const BUDGET_WORDS: { value: string; words: string[] }[] = [
+  { value: "৳", words: ["budget friendly", "low price", "affordable", "inexpensive", "budget", "cheap"] },
+  { value: "৳৳", words: ["mid range", "midrange", "moderately priced", "moderate"] },
+  { value: "৳৳৳", words: ["premium", "expensive", "luxury", "upscale", "high end"] },
+];
+
+/** Every phrase that names a cuisine (or "rooftop"), longest first so "pan asian" wins over "asian". */
+const PHRASES: { phrase: string; key: string }[] = [
+  ...CUISINES.flatMap((c) => [...new Set([...c.words, normalize(c.label)])].map((phrase) => ({ phrase, key: c.key }))),
+  ...["rooftops", "rooftop", "roof top"].map((phrase) => ({ phrase, key: "rooftop" })),
+].sort((a, b) => b.phrase.length - a.phrase.length);
 
 // ───────────────────────────────── areas ─────────────────────────────────
 
@@ -108,9 +107,12 @@ function oneTypoApart(a: string, b: string): boolean {
 
 export type ParsedSearch = {
   area: string | null;
-  food: string | null;
+  /** Cuisine group keys; a place in any of them matches. */
+  cuisines: string[];
+  rooftop: boolean;
   best: boolean;
-  cheap: boolean;
+  /** Price bands asked for ("৳", "৳৳", "৳৳৳"); empty when none. */
+  budgets: string[];
   near: boolean;
   openNow: boolean;
   /** Whatever is left over, matched as ordinary text. */
@@ -128,19 +130,20 @@ export function parseSearch(query: string, items: Searchable[]): ParsedSearch {
   const openNow = take(OPEN);
   const near = take(NEAR);
   const best = take(BEST);
-  const cheap = take(CHEAP);
+  const budgets = BUDGET_WORDS.filter((b) => take(b.words)).map((b) => b.value);
 
   // The longest area name wins, so "Gulshan 2" beats "Gulshan".
   const areas = areaNames(items).sort((a, b) => normalize(b).length - normalize(a).length);
   let area = areas.find((a) => has(rest, normalize(a))) ?? null;
   if (area) rest = remove(rest, normalize(area));
 
-  let food: string | null = null;
-  for (const option of FOODS) {
-    if (take(option.words)) {
-      food = option.key;
-      break;
-    }
+  const cuisines: string[] = [];
+  let rooftop = false;
+  for (const { phrase, key } of PHRASES) {
+    if (!has(rest, phrase)) continue;
+    rest = remove(rest, phrase);
+    if (key === "rooftop") rooftop = true;
+    else if (!cuisines.includes(key)) cuisines.push(key);
   }
 
   let words = rest.split(" ").filter((w) => w && !FILLER.includes(w));
@@ -159,7 +162,7 @@ export function parseSearch(query: string, items: Searchable[]): ParsedSearch {
     }
   }
 
-  return { area, food, best, cheap, near, openNow, words };
+  return { area, cuisines, rooftop, best, budgets, near, openNow, words };
 }
 
 // ──────────────────────────────── filtering ──────────────────────────────
@@ -170,8 +173,9 @@ function haystack(item: Searchable): string {
 
 function matches(item: Searchable, search: ParsedSearch): boolean {
   if (search.area && !inArea(item, search.area)) return false;
-  if (search.food && !restaurantMatchesCategory(item, search.food)) return false;
-  if (search.cheap && item.price_range !== "৳") return false;
+  if (search.cuisines.length && !cuisinesOf(item).some((k) => search.cuisines.includes(k))) return false;
+  if (search.rooftop && !isRooftop(item)) return false;
+  if (search.budgets.length && !search.budgets.includes(item.price_range ?? "")) return false;
   if (search.openNow && !restaurantMatchesCategory(item, "open-now")) return false;
   const text = haystack(item);
   return search.words.every((word) => text.includes(word));
@@ -193,12 +197,30 @@ export function byRating(a: Searchable, b: Searchable): number {
 // ─────────────────────────────── suggestions ─────────────────────────────
 
 export type Suggestion =
-  | { kind: "search"; icon: "area" | "best" | "food" | "budget" | "text"; label: string; detail: string; query: string }
-  | { kind: "place"; id: string; label: string; detail: string };
+  | {
+      kind: "search";
+      icon: "area" | "best" | "cuisine" | "budget" | "text";
+      /** Shown instead of the icon, e.g. a food emoji. */
+      emoji?: string;
+      /** The heading the suggestion sits under. */
+      group: string;
+      label: string;
+      detail: string;
+      query: string;
+    }
+  | { kind: "place"; group: string; id: string; label: string; detail: string };
 
 function count(n: number): string {
   return `${n} place${n === 1 ? "" : "s"}`;
 }
+
+const ASKS = {
+  cuisine: /^(by )?(cuisines?|food types?|types?)$/,
+  area: /^(by )?(areas?|locations?|neighbou?rhoods?)$/,
+  budget: /^(by )?(budgets?|prices?)$/,
+};
+const asks = (kind: keyof typeof ASKS, raw: string, whole: string) =>
+  ASKS[kind].test(raw) || (raw.length >= 3 && whole.startsWith(raw));
 
 export function buildSuggestions(items: Searchable[], query: string): Suggestion[] {
   const raw = normalize(query);
@@ -206,11 +228,11 @@ export function buildSuggestions(items: Searchable[], query: string): Suggestion
   const found: Suggestion[] = [];
   const seen = new Set<string>();
 
-  function add(icon: "area" | "food" | "budget" | "text", label: string) {
+  function add(group: string, icon: "area" | "cuisine" | "budget" | "text", label: string, emoji?: string) {
     const total = filterBySearch(items, label).length;
     if (total === 0 || seen.has(normalize(label))) return;
     seen.add(normalize(label));
-    found.push({ kind: "search", icon, label, detail: count(total), query: label });
+    found.push({ kind: "search", group, icon, emoji, label, detail: count(total), query: label });
   }
 
   // "Best rated" stays on offer where nothing is rated yet, and says so,
@@ -222,12 +244,15 @@ export function buildSuggestions(items: Searchable[], query: string): Suggestion
     const rated = results.filter((r) => r.rating).length;
     found.push({
       kind: "search",
+      group: "Rating",
       icon: "best",
       label,
       detail: rated ? `${rated} rated` : "No ratings there yet",
       query: label,
     });
   }
+
+  const cuisineName = (key: string) => CUISINE_BY_KEY.get(key)!;
 
   /** Biggest first. Numbered areas are folded into their parent. */
   const busiest = (among: Searchable[]) =>
@@ -238,64 +263,104 @@ export function buildSuggestions(items: Searchable[], query: string): Suggestion
       .sort((a, b) => b.total - a.total)
       .map((a) => a.area);
 
+  const topCuisines = (among: Searchable[]) =>
+    CUISINES.map((c) => ({ c, total: among.filter((r) => cuisinesOf(r).includes(c.key)).length }))
+      .filter((x) => x.total > 0)
+      .sort((a, b) => b.total - a.total)
+      .map((x) => x.c);
+
+  const addCuisines = (group: string, among: Searchable[], limit: number, suffix = "") =>
+    topCuisines(among)
+      .slice(0, limit)
+      .forEach((c) => add(group, "cuisine", `${c.label}${suffix}`, c.emoji));
+
   if (!raw) {
-    for (const area of busiest(items).slice(0, 4)) add("area", area);
-    const rated = items.filter((r) => r.rating);
-    for (const area of busiest(rated).slice(0, 1)) addBest(`Best rated in ${area}`);
-    for (const label of ["Cafes", "Biryani & rice", "Pizza"]) add("food", label);
+    addCuisines("By cuisine", items, 8);
+    for (const area of busiest(items).slice(0, 4)) add("Popular areas", "area", area);
+    for (const area of busiest(items.filter((r) => r.rating)).slice(0, 1)) addBest(`Best rated in ${area}`);
+    add("Price", "budget", "Budget-friendly");
+    return found;
+  }
+
+  // Ask for a whole list: "cuisine", "area", "budget".
+  if (asks("cuisine", raw, "cuisines")) {
+    addCuisines("Cuisine", items, 12);
+    return found;
+  }
+  if (asks("area", raw, "locations") || asks("area", raw, "areas")) {
+    for (const area of busiest(items).slice(0, 8)) add("Area", "area", area);
+    return found;
+  }
+  if (asks("budget", raw, "budget") || asks("budget", raw, "prices")) {
+    add("Price", "budget", "Budget-friendly");
+    add("Price", "budget", "Mid-range");
+    add("Price", "budget", "Premium");
     return found;
   }
 
   const parsed = parseSearch(query, items);
   let area = parsed.area;
-  let partialFood = FOODS.find((f) => f.key === parsed.food) ?? null;
+  let cuisineKeys = [...parsed.cuisines];
 
-  // Half-typed words: "gul" → Gulshan, "pizza in ban" → Banani, "piz" → Pizza.
+  // Half-typed words: "gul" → Gulshan, "ban" → Banani and Bangladeshi, "chi" → Chinese.
   const tail = parsed.words[parsed.words.length - 1];
+  let partial: string[] = [];
   if (tail && tail.length >= 2) {
-    area ??=
-      areas
-        .filter((a) => normalize(a).startsWith(tail))
-        .sort((a, b) => a.length - b.length)[0] ?? null;
-    if (!area && tail.length >= 3) partialFood ??= FOODS.find((f) => f.words.some((w) => w.startsWith(tail))) ?? null;
+    area ??= areas.filter((a) => normalize(a).startsWith(tail)).sort((a, b) => a.length - b.length)[0] ?? null;
+    if (tail.length >= 3 && cuisineKeys.length === 0) {
+      partial = [...new Set(PHRASES.filter((p) => p.key !== "rooftop" && p.phrase.startsWith(tail)).map((p) => p.key))].slice(0, 3);
+    }
   }
+  if (cuisineKeys.length === 0 && !area) cuisineKeys = partial;
+
+  const best = parsed.best;
+  const priced = (suffix = "") => {
+    const labels: Record<string, string> = { "৳": "Budget-friendly", "৳৳": "Mid-range", "৳৳৳": "Premium" };
+    for (const band of parsed.budgets) add("Price", "budget", `${labels[band]}${suffix}`);
+  };
 
   if (area) {
     const numbered = areas.filter((a) => a !== area && baseArea(a) === area).sort();
-    if (partialFood) {
-      for (const a of [area, ...numbered]) add("food", `${partialFood.label} in ${a}`);
-      addBest(`Best rated ${partialFood.label.toLowerCase()} in ${area}`);
+    const where = [area, ...numbered];
+    if (cuisineKeys.length) {
+      const c = cuisineName(cuisineKeys[0]);
+      for (const a of where) add("Cuisine", "cuisine", `${c.label} in ${a}`, c.emoji);
+      addBest(`Best rated ${c.label.toLowerCase()} in ${area}`);
+      priced(` ${c.label.toLowerCase()} in ${area}`);
     } else {
-      if (parsed.best) addBest(`Best rated in ${area}`);
-      if (parsed.cheap) add("budget", `Budget-friendly in ${area}`);
-      add("area", area);
-      for (const a of numbered) add("area", a);
+      priced(` in ${area}`);
+      if (best) addBest(`Best rated in ${area}`);
+      add("Area", "area", area);
+      for (const a of numbered) add("Area", "area", a);
       addBest(`Best rated in ${area}`);
-      if (parsed.best) for (const a of numbered) addBest(`Best rated in ${a}`);
-      const here = items.filter((r) => inArea(r, area));
-      FOODS.map((f) => ({ f, total: here.filter((r) => restaurantMatchesCategory(r, f.key)).length }))
-        .filter((x) => x.total > 0)
-        .sort((a, b) => b.total - a.total)
-        .slice(0, 3)
-        .forEach((x) => add("food", `${x.f.label} in ${area}`));
-      add("budget", `Budget-friendly in ${area}`);
+      if (best) for (const a of numbered) addBest(`Best rated in ${a}`);
+      addCuisines("Cuisine", items.filter((r) => inArea(r, area)), 4, ` in ${area}`);
+      add("Price", "budget", `Budget-friendly in ${area}`);
     }
-  } else if (partialFood) {
-    add("food", partialFood.label);
-    const serving = items.filter((r) => restaurantMatchesCategory(r, partialFood.key));
-    for (const a of busiest(serving).slice(0, 4)) add("food", `${partialFood.label} in ${a}`);
-    addBest(`Best rated ${partialFood.label.toLowerCase()}`);
-  } else if (parsed.best || "best rated".startsWith(raw) || "top rated".startsWith(raw)) {
+    // Typing "ban" could mean Banani or Bangladeshi: offer both.
+    for (const key of partial.slice(0, 2)) add("Cuisine", "cuisine", cuisineName(key).label, cuisineName(key).emoji);
+  } else if (cuisineKeys.length) {
+    for (const key of cuisineKeys.slice(0, 3)) {
+      const c = cuisineName(key);
+      add("Cuisine", "cuisine", c.label, c.emoji);
+    }
+    const c = cuisineName(cuisineKeys[0]);
+    const serving = items.filter((r) => cuisinesOf(r).includes(c.key));
+    for (const a of busiest(serving).slice(0, 4)) add("Area", "area", `${c.label} in ${a}`);
+    addBest(`Best rated ${c.label.toLowerCase()}`);
+    priced(` ${c.label.toLowerCase()}`);
+  } else if (best || "best rated".startsWith(raw) || "top rated".startsWith(raw)) {
     addBest("Best rated");
-    const rated = items.filter((r) => r.rating);
-    const withRatings = busiest(rated);
+    const withRatings = busiest(items.filter((r) => r.rating));
     for (const a of [...withRatings, ...busiest(items).filter((a) => !withRatings.includes(a))].slice(0, 4)) {
       addBest(`Best rated in ${a}`);
     }
-  } else if (parsed.cheap) {
-    add("budget", "Budget-friendly");
-    const cheap = items.filter((r) => r.price_range === "৳");
-    for (const a of busiest(cheap).slice(0, 4)) add("budget", `Budget-friendly in ${a}`);
+  } else if (parsed.budgets.length) {
+    priced();
+    for (const band of parsed.budgets.slice(0, 1)) {
+      const label = { "৳": "Budget-friendly", "৳৳": "Mid-range", "৳৳৳": "Premium" }[band]!;
+      for (const a of busiest(items.filter((r) => r.price_range === band)).slice(0, 4)) add("Price", "budget", `${label} in ${a}`);
+    }
   }
 
   const names: Suggestion[] = items
@@ -306,10 +371,10 @@ export function buildSuggestions(items: Searchable[], query: string): Suggestion
         a.name.localeCompare(b.name),
     )
     .slice(0, found.length ? 3 : 6)
-    .map((r) => ({ kind: "place", id: r.id, label: r.name, detail: [r.cuisine, r.area].filter(Boolean).join(" · ") }));
+    .map((r) => ({ kind: "place", group: "Restaurants", id: r.id, label: r.name, detail: [r.cuisine, r.area].filter(Boolean).join(" · ") }));
 
-  // Anything else ("sushi", "kacchi bhai"): offer to show every match.
-  if (found.length === 0) add("text", query.trim());
+  // Anything else ("momo", "kacchi bhai"): offer to show every match.
+  if (found.length === 0) add("Search", "text", query.trim());
 
-  return [...found.slice(0, 7), ...names];
+  return [...found.slice(0, 8), ...names];
 }

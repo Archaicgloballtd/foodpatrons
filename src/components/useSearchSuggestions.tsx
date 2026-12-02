@@ -10,6 +10,7 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   best: { icon: Star, tone: "bg-brand-sunny/25 text-amber-700" },
   food: { icon: Utensils, tone: "bg-brand-purple/12 text-brand-purple" },
   budget: { icon: Wallet, tone: "bg-brand-turquoise/12 text-brand-turquoise" },
+  cuisine: { icon: Utensils, tone: "bg-brand-purple/12 text-brand-purple" },
   text: { icon: Search, tone: "bg-muted text-muted-foreground" },
   place: { icon: Utensils, tone: "bg-muted text-muted-foreground" },
 };
@@ -101,43 +102,64 @@ export function useSearchSuggestions({
       aria-label="Search suggestions"
       className="absolute left-0 right-0 top-full z-40 mt-2 max-h-80 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-white py-1.5 text-left shadow-2xl shadow-secondary/25 sm:max-h-96"
     >
-      {!query.trim() && (
-        <p className="px-4 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-          Popular searches
-        </p>
-      )}
       {suggestions.map((s, i) => {
         const { icon: Icon, tone } = ICONS[s.kind === "place" ? "place" : s.icon];
-        const firstPlace = s.kind === "place" && (i === 0 || suggestions[i - 1].kind !== "place");
+        const newGroup = i === 0 || suggestions[i - 1].group !== s.group;
+        // With nothing typed, cuisines are a wrap of tappable chips instead of a list.
+        const chips = !query.trim() && s.group === "By cuisine";
+        const chipsStart = chips && newGroup;
         return (
-          <div key={s.kind === "place" ? s.id : s.query} role="presentation">
-            {firstPlace && (
-              <p className="mt-1 border-t border-border px-4 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-                Restaurants
+          <div key={s.kind === "place" ? s.id : s.query} role="presentation" className={chips ? "inline-block" : undefined}>
+            {newGroup && (
+              <p
+                className={`block px-4 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground ${
+                  i > 0 ? "mt-1 border-t border-border" : ""
+                }`}
+              >
+                {s.group}
               </p>
             )}
-            <button
-              id={`${listId}-${i}`}
-              type="button"
-              role="option"
-              aria-selected={i === active}
-              tabIndex={-1}
-              // Keeps the input focused, so the list is still there when the click lands.
-              onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setActive(i)}
-              onClick={() => choose(s)}
-              className={`flex w-full items-center gap-3 px-4 py-2 text-left text-sm ${i === active ? "bg-muted" : ""}`}
-            >
-              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${tone}`}>
-                <Icon className="h-4 w-4" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold text-foreground">
-                  <Highlight text={s.label} query={query} />
+            {chips ? (
+              <button
+                id={`${listId}-${i}`}
+                type="button"
+                role="option"
+                aria-selected={i === active}
+                tabIndex={-1}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setActive(i)}
+                onClick={() => choose(s)}
+                className={`mb-1.5 ml-2 mr-0.5 inline-flex items-center gap-1.5 rounded-full border-2 border-border px-3 py-1.5 text-sm font-bold transition-transform hover:border-primary hover:bg-accent active:scale-95 ${
+                  i === active ? "border-primary bg-accent" : "bg-white"
+                } ${chipsStart ? "ml-4" : ""}`}
+              >
+                <span aria-hidden="true">{s.kind === "search" ? s.emoji : null}</span>
+                {s.label}
+              </button>
+            ) : (
+              <button
+                id={`${listId}-${i}`}
+                type="button"
+                role="option"
+                aria-selected={i === active}
+                tabIndex={-1}
+                // Keeps the input focused, so the list is still there when the click lands.
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setActive(i)}
+                onClick={() => choose(s)}
+                className={`flex w-full items-center gap-3 px-4 py-2 text-left text-sm ${i === active ? "bg-muted" : ""}`}
+              >
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${tone}`}>
+                  {s.kind === "search" && s.emoji ? <span className="text-base">{s.emoji}</span> : <Icon className="h-4 w-4" />}
                 </span>
-                {s.detail && <span className="block truncate text-xs font-normal text-muted-foreground">{s.detail}</span>}
-              </span>
-            </button>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold text-foreground">
+                    <Highlight text={s.label} query={query} />
+                  </span>
+                  {s.detail && <span className="block truncate text-xs font-normal text-muted-foreground">{s.detail}</span>}
+                </span>
+              </button>
+            )}
           </div>
         );
       })}

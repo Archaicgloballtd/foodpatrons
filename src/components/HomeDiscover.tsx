@@ -15,6 +15,7 @@ import {
 } from "@/lib/personalization";
 import RestaurantImage from "./RestaurantImage";
 import MeetupsStrip from "./MeetupsStrip";
+import { CUISINES, cuisinesOf } from "@/lib/cuisines";
 import { foodKind } from "@/lib/foodKind";
 import { filterBySearch } from "@/lib/search";
 
@@ -96,18 +97,14 @@ export default function HomeDiscover({ restaurants }: { restaurants: Restaurant[
     );
   }, [restaurants]);
 
+  // The same cuisine groups as the Explore filters, so the numbers agree.
   const cuisines = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const r of restaurants) {
-      const first = r.cuisine?.split(/[,&/]/)[0]?.trim();
-      if (first && first.toLowerCase() !== "restaurant") counts.set(first, (counts.get(first) ?? 0) + 1);
-    }
-    return [...counts.entries()]
-      .filter(([, n]) => n >= 3)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 10)
-      .map(([cuisine]): [string, number] => [cuisine, filterBySearch(restaurants, cuisine).length])
-      .sort((a, b) => b[1] - a[1]);
+    for (const r of restaurants) for (const key of cuisinesOf(r)) counts.set(key, (counts.get(key) ?? 0) + 1);
+    return CUISINES.map((c) => ({ cuisine: c, count: counts.get(c.key) ?? 0 }))
+      .filter((c) => c.count >= 3)
+      .sort((x, y) => y.count - x.count)
+      .slice(0, 12);
   }, [restaurants]);
 
   const copy = dayPart ? DAYPART_COPY[dayPart] : null;
@@ -227,15 +224,15 @@ export default function HomeDiscover({ restaurants }: { restaurants: Restaurant[
         <div>
           <h2 className="flex items-center gap-1.5 text-lg font-bold text-foreground">
             <Utensils className="h-4 w-4 text-primary" />
-            What are you craving?
+            Browse by cuisine
           </h2>
           <div className="mt-3 flex flex-wrap gap-2">
-            {cuisines.map(([cuisine, count], i) => {
-              const kind = foodKind(cuisine, "");
+            {cuisines.map(({ cuisine, count }, i) => {
+              const kind = foodKind(cuisine.label, "");
               return (
                 <Link
-                  key={cuisine}
-                  href={`/explore?q=${encodeURIComponent(cuisine)}`}
+                  key={cuisine.key}
+                  href={`/explore?cuisine=${cuisine.key}`}
                   style={{ backgroundColor: `${kind.color}17`, borderColor: `${kind.color}55` }}
                   className="group flex items-center gap-2 rounded-full border-2 py-1.5 pl-1.5 pr-4 text-sm font-bold text-foreground transition-transform hover:-translate-y-0.5 hover:scale-105 active:scale-95"
                 >
@@ -244,9 +241,9 @@ export default function HomeDiscover({ restaurants }: { restaurants: Restaurant[
                     style={{ animationDelay: `${i * 0.15}s` }}
                     className="sc-icon-hop flex h-8 w-8 items-center justify-center rounded-full bg-white text-lg shadow-sm"
                   >
-                    {kind.emoji}
+                    {cuisine.emoji}
                   </span>
-                  {cuisine} <span className="font-semibold text-muted-foreground">· {count}</span>
+                  {cuisine.label} <span className="font-semibold text-muted-foreground">· {count}</span>
                 </Link>
               );
             })}

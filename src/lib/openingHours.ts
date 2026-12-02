@@ -1,8 +1,6 @@
 // Whether a restaurant is open right now, in Dhaka time, from its listed hours.
 // Answers null ("we don't know") rather than guessing when the hours are blank
 // or written in a form we can't read with certainty.
-import { useSyncExternalStore } from "react";
-
 const TIME = "(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)";
 // One time range for every day, e.g. "12:00 PM – 11:00 PM daily".
 const EVERY_DAY = new RegExp(
@@ -27,15 +25,4 @@ export function openNow(hours: string | null, listedOpen: boolean, now = new Dat
   const time = (now.getUTCHours() * 60 + now.getUTCMinutes() + DHAKA_OFFSET_MINUTES) % (24 * 60);
   // A closing time at or before opening means it runs past midnight.
   return closes <= opens ? time >= opens || time < closes : time >= opens && time < closes;
-}
-
-const noSubscription = () => () => {};
-
-/** openNow for rendering: unknown on the server, so cached pages never show a stale answer. */
-export function useOpenNow(restaurant: { opening_hours: string | null; is_open: boolean }): boolean | null {
-  return useSyncExternalStore(
-    noSubscription,
-    () => openNow(restaurant.opening_hours, restaurant.is_open),
-    () => null,
-  );
 }
