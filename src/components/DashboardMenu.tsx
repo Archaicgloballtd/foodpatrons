@@ -21,6 +21,7 @@ export default function DashboardMenu({ restaurantId }: { restaurantId: string }
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   async function load() {
     setLoading(true);
@@ -72,23 +73,38 @@ export default function DashboardMenu({ restaurantId }: { restaurantId: string }
       category: form.category || null,
     };
 
-    if (editingId) {
-      await supabase.from("menu_items").update(payload).eq("id", editingId);
-    } else {
-      await supabase.from("menu_items").insert(payload);
-    }
+    const write = editingId
+      ? supabase.from("menu_items").update(payload).eq("id", editingId)
+      : supabase.from("menu_items").insert(payload);
+    const ok = await report(write.select("id"));
     setSaving(false);
-    resetForm();
+    // Keep what was typed if it didn't save.
+    if (!ok) return;
+    // Keep the category, so a run of dishes under one heading is quick to enter.
+    setEditingId(null);
+    setForm({ ...emptyForm, category: form.category });
     load();
+  }
+
+  /** Runs a change and says so if the database refused it, which it can do quietly. */
+  async function report(write: PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>) {
+    setError("");
+    const { data, error } = await write;
+    if (error || !data?.length) {
+      setError(error?.message ?? "Nothing was saved. Please sign out, sign in again and retry.");
+      return false;
+    }
+    return true;
   }
 
   async function toggleAvailable(item: MenuItem) {
-    await supabase.from("menu_items").update({ is_available: !item.is_available }).eq("id", item.id);
+    await report(supabase.from("menu_items").update({ is_available: !item.is_available }).eq("id", item.id).select("id"));
     load();
   }
 
-  async function removeItem(id: string) {
-    await supabase.from("menu_items").delete().eq("id", id);
+  async function removeItem(item: MenuItem) {
+    if (!window.confirm(`Delete “${item.name}” from the menu?`)) return;
+    await report(supabase.from("menu_items").delete().eq("id", item.id).select("id"));
     load();
   }
 
@@ -104,7 +120,7 @@ export default function DashboardMenu({ restaurantId }: { restaurantId: string }
     <div>
       <form
         onSubmit={handleSubmit}
-        className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-black/10 p-4 sm:grid-cols-2 dark:border-white/10"
+        className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-border p-4 sm:grid-cols-2"
       >
         <label className="flex flex-col gap-1 text-sm sm:col-span-2">
           Dish name
@@ -113,7 +129,7 @@ export default function DashboardMenu({ restaurantId }: { restaurantId: string }
             required
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
-            className="rounded-lg border border-black/10 px-3 py-2 text-sm outline-none focus:border-orange-500 dark:border-white/10 dark:bg-zinc-900"
+            className="rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary"
           />
         </label>
         <label className="flex flex-col gap-1 text-sm sm:col-span-2">
@@ -122,7 +138,7 @@ export default function DashboardMenu({ restaurantId }: { restaurantId: string }
             type="text"
             value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
-            className="rounded-lg border border-black/10 px-3 py-2 text-sm outline-none focus:border-orange-500 dark:border-white/10 dark:bg-zinc-900"
+            className="rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary"
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
@@ -133,7 +149,7 @@ export default function DashboardMenu({ restaurantId }: { restaurantId: string }
             step="0.01"
             value={form.price}
             onChange={(e) => setForm({ ...form, price: e.target.value })}
-            className="rounded-lg border border-black/10 px-3 py-2 text-sm outline-none focus:border-orange-500 dark:border-white/10 dark:bg-zinc-900"
+            className="rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary"
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
@@ -143,14 +159,14 @@ export default function DashboardMenu({ restaurantId }: { restaurantId: string }
             placeholder="e.g. Starters, Mains, Drinks"
             value={form.category}
             onChange={(e) => setForm({ ...form, category: e.target.value })}
-            className="rounded-lg border border-black/10 px-3 py-2 text-sm outline-none focus:border-orange-500 dark:border-white/10 dark:bg-zinc-900"
+            className="rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary"
           />
         </label>
         <div className="flex gap-2 sm:col-span-2">
           <button
             type="submit"
             disabled={saving}
-            className="rounded-full bg-orange-600 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-60"
+            className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-60"
           >
             {saving ? "Saving…" : editingId ? "Update item" : "Add item"}
           </button>
@@ -158,7 +174,7 @@ export default function DashboardMenu({ restaurantId }: { restaurantId: string }
             <button
               type="button"
               onClick={resetForm}
-              className="rounded-full border border-black/10 px-5 py-2 text-sm font-semibold hover:bg-zinc-50 dark:border-white/10 dark:hover:bg-zinc-900"
+              className="rounded-full border border-border px-5 py-2 text-sm font-semibold hover:bg-muted"
             >
               Cancel edit
             </button>
@@ -166,10 +182,16 @@ export default function DashboardMenu({ restaurantId }: { restaurantId: string }
         </div>
       </form>
 
+      {error && (
+        <p role="alert" className="mb-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+
       {loading ? (
-        <p className="text-sm text-zinc-500">Loading menu…</p>
+        <p className="text-sm text-muted-foreground">Loading menu…</p>
       ) : items.length === 0 ? (
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-muted-foreground">
           No menu items yet. Add a few dishes above so customers can see what you serve.
         </p>
       ) : (
@@ -177,13 +199,13 @@ export default function DashboardMenu({ restaurantId }: { restaurantId: string }
           {items.map((item) => (
             <li
               key={item.id}
-              className="flex items-center justify-between gap-3 rounded-xl border border-black/10 p-3 text-sm dark:border-white/10"
+              className="flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm"
             >
               <div>
                 <p className="font-semibold">
                   {item.name} {item.price !== null && `— ৳${item.price}`}
                 </p>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-muted-foreground">
                   {item.category ?? "Uncategorized"}
                   {!item.is_available && " · Unavailable"}
                   {item.description && ` · ${item.description}`}
@@ -193,20 +215,20 @@ export default function DashboardMenu({ restaurantId }: { restaurantId: string }
                 <button
                   type="button"
                   onClick={() => startEdit(item)}
-                  className="rounded-full border border-black/10 px-3 py-1 text-xs font-semibold hover:bg-zinc-50 dark:border-white/10 dark:hover:bg-zinc-900"
+                  className="rounded-full border border-border px-3 py-1 text-xs font-semibold hover:bg-muted"
                 >
                   Edit
                 </button>
                 <button
                   type="button"
                   onClick={() => toggleAvailable(item)}
-                  className="rounded-full bg-zinc-900 px-3 py-1 text-xs font-semibold text-white hover:bg-zinc-700 dark:bg-white dark:text-black"
+                  className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-white hover:bg-secondary/90"
                 >
-                  {item.is_available ? "Mark 86'd" : "Mark available"}
+                  {item.is_available ? "Mark sold out" : "Mark available"}
                 </button>
                 <button
                   type="button"
-                  onClick={() => removeItem(item.id)}
+                  onClick={() => removeItem(item)}
                   className="rounded-full border border-destructive/30 px-3 py-1 text-xs font-semibold text-destructive hover:bg-destructive/10"
                 >
                   Delete

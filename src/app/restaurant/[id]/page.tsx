@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { createClient } from "@supabase/supabase-js";
+import { NO_PHOTOS, listPhotos } from "@/lib/restaurantPhotos";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import RestaurantProfile from "@/components/RestaurantProfile";
@@ -32,6 +34,17 @@ function pickSimilar(current: Restaurant, all: Restaurant[]): Restaurant[] {
     .map((s) => s.r);
 }
 
+// Listing storage needs the server key. A failure just means no extra pictures.
+async function photosFor(restaurantId: string) {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) return NO_PHOTOS;
+  try {
+    return await listPhotos(createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, { auth: { persistSession: false } }), restaurantId);
+  } catch {
+    return NO_PHOTOS;
+  }
+}
+
 export default async function RestaurantPage({
   params,
 }: {
@@ -44,6 +57,8 @@ export default async function RestaurantPage({
 
   const similar = restaurant ? pickSimilar(restaurant, (await getCachedRestaurants()).restaurants) : [];
   const area = restaurant ? normalizeArea(restaurant.area) : "";
+  // Only for a listing the public can already see.
+  const photos = restaurant ? await photosFor(restaurant.id) : NO_PHOTOS;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -56,7 +71,7 @@ export default async function RestaurantPage({
         ) : restaurant ? (
           <>
             <TrackRecentlyViewed restaurantId={restaurant.id} />
-            <RestaurantProfile restaurant={restaurant} />
+            <RestaurantProfile restaurant={restaurant} photos={photos} />
             <SimilarRestaurants heading={area ? `More around ${area}` : "You might also like"} restaurants={similar} />
           </>
         ) : null}

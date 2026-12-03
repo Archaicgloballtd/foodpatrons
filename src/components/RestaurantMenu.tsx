@@ -13,7 +13,7 @@ type MenuItem = {
   category: string | null;
 };
 
-export default function RestaurantMenu({ restaurantId }: { restaurantId: string }) {
+export default function RestaurantMenu({ restaurantId, hasMenuPhotos = false }: { restaurantId: string; hasMenuPhotos?: boolean }) {
   const [items, setItems] = useState<MenuItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
@@ -37,7 +37,8 @@ export default function RestaurantMenu({ restaurantId }: { restaurantId: string 
     load();
   }, [restaurantId]);
 
-  if (loading || unavailable) return null;
+  // With photos of the menu already shown, an empty "coming soon" box would contradict them.
+  if (loading || unavailable || (items.length === 0 && hasMenuPhotos)) return null;
 
   const groups = items.reduce<Record<string, MenuItem[]>>((acc, item) => {
     const key = item.category ?? "Menu";

@@ -25,9 +25,17 @@ import { directionsLink } from "@/lib/mapsLinks";
 import ClaimOfferModal from "./ClaimOfferModal";
 import RestaurantReviews from "./RestaurantReviews";
 import RestaurantMenu from "./RestaurantMenu";
+import RestaurantGallery from "./RestaurantGallery";
+import { NO_PHOTOS, type RestaurantPhotos } from "@/lib/restaurantPhotos";
 import RestaurantMeetups from "./RestaurantMeetups";
 
-export default function RestaurantProfile({ restaurant }: { restaurant: Restaurant }) {
+export default function RestaurantProfile({
+  restaurant,
+  photos = NO_PHOTOS,
+}: {
+  restaurant: Restaurant;
+  photos?: RestaurantPhotos;
+}) {
   const [showReserve, setShowReserve] = useState(false);
   const [showClaim, setShowClaim] = useState(false);
   const open = useOpenNow(restaurant);
@@ -154,7 +162,9 @@ export default function RestaurantProfile({ restaurant }: { restaurant: Restaura
           </div>
         )}
 
-        <RestaurantMenu restaurantId={restaurant.id} />
+        <RestaurantGallery title="Photos" photos={photos.gallery} />
+        <RestaurantGallery title="Menu pages" photos={photos.menu} tall />
+        <RestaurantMenu restaurantId={restaurant.id} hasMenuPhotos={photos.menu.length > 0} />
 
         <RestaurantMeetups restaurantId={restaurant.id} />
 

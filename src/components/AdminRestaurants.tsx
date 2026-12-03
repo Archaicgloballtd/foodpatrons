@@ -1,382 +1,198 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Search } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import RestaurantEditor from "./RestaurantEditor";
 
-type AdminRestaurant = {
+type Row = {
   id: string;
   name: string;
   cuisine: string | null;
   area: string | null;
   address: string | null;
   latitude: number | null;
-  longitude: number | null;
   cover_image_url: string | null;
   image_url: string | null;
+  status: "pending" | "approved" | "rejected";
   is_approved: boolean;
   is_featured: boolean;
-  is_open: boolean;
-  status: "pending" | "approved" | "rejected";
-  commission_per_reservation: number | null;
 };
 
-type RestaurantInput = {
-  name: string;
-  cuisine: string;
-  area: string;
-  address: string;
-  description: string;
-  latitude: string;
-  longitude: string;
-  phone: string;
-  whatsapp: string;
-  opening_hours: string;
-  price_range: string;
-  cover_image_url: string;
-  is_featured: boolean;
-  status: "pending" | "approved" | "rejected";
-  commission_per_reservation: string;
-};
+const PAGE = 50;
 
-const emptyForm: RestaurantInput = {
-  name: "",
-  cuisine: "",
-  area: "",
-  address: "",
-  description: "",
-  latitude: "",
-  longitude: "",
-  phone: "",
-  whatsapp: "",
-  opening_hours: "",
-  price_range: "",
-  cover_image_url: "",
-  is_featured: false,
-  status: "approved",
-  commission_per_reservation: "",
-};
-
-function slugify(name: string): string {
-  return (
-    name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "") +
-    "-" +
-    Math.random().toString(36).slice(2, 8)
-  );
-}
-
-function toPayload(input: RestaurantInput) {
-  return {
-    name: input.name,
-    cuisine: input.cuisine || null,
-    area: input.area || null,
-    address: input.address || null,
-    description: input.description || null,
-    latitude: input.latitude ? Number(input.latitude) : null,
-    longitude: input.longitude ? Number(input.longitude) : null,
-    phone: input.phone || null,
-    whatsapp: input.whatsapp || null,
-    opening_hours: input.opening_hours || null,
-    price_range: input.price_range || null,
-    cover_image_url: input.cover_image_url || null,
-    image_url: input.cover_image_url || null,
-    is_featured: input.is_featured,
-    status: input.status,
-    is_approved: input.status === "approved",
-    commission_per_reservation: input.commission_per_reservation ? Number(input.commission_per_reservation) : null,
-  };
-}
+const VIEWS = [
+  { key: "all", label: "All", test: () => true },
+  { key: "review", label: "Waiting for review", test: (r: Row) => !r.is_approved },
+  { key: "nophoto", label: "No own photo", test: (r: Row) => !r.cover_image_url && !r.image_url },
+  { key: "missing", label: "Missing details", test: (r: Row) => !r.area || !r.cuisine || !r.address || r.latitude === null },
+] as const;
+type View = (typeof VIEWS)[number]["key"];
 
 export default function AdminRestaurants() {
-  const [restaurants, setRestaurants] = useState<AdminRestaurant[]>([]);
+  const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<RestaurantInput>(emptyForm);
-  const [saving, setSaving] = useState(false);
-  const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [view, setView] = useState<View>("all");
+  const [shown, setShown] = useState(PAGE);
+  // undefined = the list; null = adding a new one; otherwise the one being edited.
+  const [editing, setEditing] = useState<string | null | undefined>(undefined);
 
-  async function load() {
-    setLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from("restaurants")
-        .select(
-          "id, name, cuisine, area, address, latitude, longitude, cover_image_url, image_url, is_approved, is_featured, is_open, status, commission_per_reservation",
-        )
-        .order("name");
-      if (error) throw error;
-      setRestaurants(data as AdminRestaurant[]);
+  const load = useCallback(async () => {
+    const { data, error } = await supabase
+      .from("restaurants")
+      .select("id, name, cuisine, area, address, latitude, cover_image_url, image_url, status, is_approved, is_featured")
+      .order("name")
+      .limit(2000);
+    if (error) setError(error.message);
+    else {
+      setRows(data as Row[]);
       setError("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't load restaurants.");
-    } finally {
-      setLoading(false);
     }
-  }
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
     load();
-  }, []);
+  }, [load]);
 
-  function startEdit(r: AdminRestaurant) {
-    setEditingId(r.id);
-    setForm({
-      name: r.name,
-      cuisine: r.cuisine ?? "",
-      area: r.area ?? "",
-      address: r.address ?? "",
-      description: "",
-      latitude: r.latitude?.toString() ?? "",
-      longitude: r.longitude?.toString() ?? "",
-      phone: "",
-      whatsapp: "",
-      opening_hours: "",
-      price_range: "",
-      cover_image_url: r.cover_image_url ?? r.image_url ?? "",
-      is_featured: r.is_featured,
-      status: r.status,
-      commission_per_reservation: r.commission_per_reservation?.toString() ?? "",
+  const areas = useMemo(() => [...new Set(rows.map((r) => r.area).filter((a): a is string => !!a))].sort(), [rows]);
+
+  const matching = useMemo(() => {
+    const test = VIEWS.find((v) => v.key === view)!.test;
+    const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return rows.filter((r) => {
+      if (!test(r)) return false;
+      const text = `${r.name} ${r.area ?? ""} ${r.cuisine ?? ""} ${r.address ?? ""}`.toLowerCase();
+      return words.every((w) => text.includes(w));
     });
-    setShowForm(true);
-  }
+  }, [rows, view, query]);
 
-  function resetForm() {
-    setEditingId(null);
-    setForm(emptyForm);
-    setShowForm(false);
-  }
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setSaving(true);
-    setError("");
-    const payload = toPayload(form);
-    const { error } = editingId
-      ? await supabase.from("restaurants").update(payload).eq("id", editingId)
-      : await supabase.from("restaurants").insert({ ...payload, slug: slugify(form.name) });
-    setSaving(false);
-    if (error) {
-      setError(error.message);
-      return;
-    }
-    resetForm();
-    load();
-  }
-
-  async function toggle(id: string, field: "is_open" | "is_featured", current: boolean) {
-    await supabase
+  async function setStatus(row: Row, status: Row["status"]) {
+    const { data, error } = await supabase
       .from("restaurants")
-      .update({ [field]: !current })
-      .eq("id", id);
-    load();
+      .update({ status, is_approved: status === "approved" })
+      .eq("id", row.id)
+      .select("id");
+    if (error || !data?.length) setError(error?.message ?? "Nothing changed. Please sign in as an admin and try again.");
+    await load();
   }
 
-  async function cycleStatus(id: string, current: AdminRestaurant["status"]) {
-    const next = current === "approved" ? "pending" : current === "pending" ? "rejected" : "approved";
-    await supabase
-      .from("restaurants")
-      .update({ status: next, is_approved: next === "approved" })
-      .eq("id", id);
-    load();
+  if (editing !== undefined) {
+    return (
+      <RestaurantEditor
+        restaurantId={editing}
+        areas={areas}
+        onBack={() => {
+          setEditing(undefined);
+          load();
+        }}
+      />
+    );
   }
 
   return (
     <div>
-      <button
-        type="button"
-        onClick={() => (showForm ? resetForm() : setShowForm(true))}
-        className="mb-4 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-      >
-        {showForm ? "Close form" : "+ Add restaurant"}
-      </button>
-
-      {showForm && (
-        <form
-          onSubmit={handleSubmit}
-          className="mb-6 grid grid-cols-1 gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-2"
-        >
-          <Field label="Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} required />
-          <Field label="Cuisine" value={form.cuisine} onChange={(v) => setForm({ ...form, cuisine: v })} />
-          <Field label="Area" value={form.area} onChange={(v) => setForm({ ...form, area: v })} />
-          <Field label="Address" value={form.address} onChange={(v) => setForm({ ...form, address: v })} />
-          <Field
-            label="Description"
-            value={form.description}
-            onChange={(v) => setForm({ ...form, description: v })}
-            span2
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-w-52 flex-1 items-center gap-2 rounded-full border border-border bg-white px-3 py-2 focus-within:border-primary">
+          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setShown(PAGE);
+            }}
+            placeholder="Find by name, area or cuisine"
+            aria-label="Find a restaurant"
+            className="w-full bg-transparent text-sm outline-none"
           />
-          <Field label="Latitude" type="number" value={form.latitude} onChange={(v) => setForm({ ...form, latitude: v })} />
-          <Field label="Longitude" type="number" value={form.longitude} onChange={(v) => setForm({ ...form, longitude: v })} />
-          <Field label="Phone" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
-          <Field label="WhatsApp" value={form.whatsapp} onChange={(v) => setForm({ ...form, whatsapp: v })} />
-          <Field
-            label="Opening hours"
-            value={form.opening_hours}
-            onChange={(v) => setForm({ ...form, opening_hours: v })}
-          />
-          <Field
-            label="Price range (e.g. $$)"
-            value={form.price_range}
-            onChange={(v) => setForm({ ...form, price_range: v })}
-          />
-          <Field
-            label="Cover image URL"
-            value={form.cover_image_url}
-            onChange={(v) => setForm({ ...form, cover_image_url: v })}
-            span2
-          />
-          <Field
-            label="Commission per fulfilled reservation (BDT, leave blank for none)"
-            type="number"
-            value={form.commission_per_reservation}
-            onChange={(v) => setForm({ ...form, commission_per_reservation: v })}
-            span2
-          />
+        </div>
+        <button type="button" onClick={() => setEditing(null)} className="rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary/90">
+          + Add restaurant
+        </button>
+      </div>
 
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={form.is_featured}
-              onChange={(e) => setForm({ ...form, is_featured: e.target.checked })}
-            />
-            Featured
-          </label>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {VIEWS.map((v) => (
+          <button
+            key={v.key}
+            type="button"
+            aria-pressed={view === v.key}
+            onClick={() => {
+              setView(v.key);
+              setShown(PAGE);
+            }}
+            className={`rounded-full border px-3 py-1.5 text-xs font-bold ${view === v.key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-white hover:bg-muted"}`}
+          >
+            {v.label} · {rows.filter(v.test).length}
+          </button>
+        ))}
+      </div>
 
-          <label className="flex flex-col gap-1 text-sm">
-            Status
-            <select
-              value={form.status}
-              onChange={(e) => setForm({ ...form, status: e.target.value as RestaurantInput["status"] })}
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-            >
-              <option value="pending">Pending</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-            </select>
-          </label>
-
-          {error && <p className="text-sm text-destructive sm:col-span-2">{error}</p>}
-
-          <div className="sm:col-span-2">
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
-            >
-              {saving ? "Saving…" : editingId ? "Update restaurant" : "Create restaurant"}
-            </button>
-          </div>
-        </form>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          {error}
+        </p>
       )}
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading restaurants…</p>
-      ) : error && restaurants.length === 0 ? (
-        <p className="text-sm text-destructive">Couldn&apos;t load restaurants: {error}</p>
+        <p className="mt-4 text-sm text-muted-foreground">Loading restaurants…</p>
+      ) : matching.length === 0 ? (
+        <p className="mt-4 text-sm text-muted-foreground">No restaurants match.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="text-xs uppercase text-muted-foreground">
-              <tr>
-                <th className="py-2 pr-4">Name</th>
-                <th className="py-2 pr-4">Cuisine</th>
-                <th className="py-2 pr-4">Status</th>
-                <th className="py-2 pr-4">Featured</th>
-                <th className="py-2 pr-4">Open</th>
-                <th className="py-2 pr-4">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {restaurants.map((r) => (
-                <tr key={r.id} className="border-t border-border">
-                  <td className="py-2 pr-4 font-medium">{r.name}</td>
-                  <td className="py-2 pr-4">{r.cuisine ?? "—"}</td>
-                  <td className="py-2 pr-4">
-                    <button
-                      type="button"
-                      onClick={() => cycleStatus(r.id, r.status)}
-                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                        r.status === "approved"
-                          ? "bg-secondary/20 text-secondary"
-                          : r.status === "pending"
-                            ? "bg-accent/30 text-accent-foreground"
-                            : "bg-destructive/10 text-destructive"
-                      }`}
-                    >
-                      {r.status}
+        <ul className="mt-4 flex flex-col divide-y divide-border rounded-2xl border border-border bg-card">
+          {matching.slice(0, shown).map((r) => {
+            const photo = r.cover_image_url || r.image_url;
+            return (
+              <li key={r.id} className="flex flex-wrap items-center gap-3 p-3">
+                <div className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-[10px] text-muted-foreground">
+                  {photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- small admin thumbnail of the listing's picture
+                    <img src={photo} alt="" loading="lazy" className="h-full w-full object-cover" />
+                  ) : (
+                    "No photo"
+                  )}
+                </div>
+                <div className="min-w-40 flex-1">
+                  <p className="text-sm font-bold">
+                    {r.name}
+                    {r.is_featured && <span className="ml-2 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">Featured</span>}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{[r.area, r.cuisine].filter(Boolean).join(" · ") || "No area or cuisine yet"}</p>
+                </div>
+                {!r.is_approved && (
+                  <>
+                    <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-accent-foreground">
+                      Hidden{r.status === "rejected" ? " (rejected)" : ""}
+                    </span>
+                    <button type="button" onClick={() => setStatus(r, "approved")} className="rounded-full bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground hover:opacity-90">
+                      Show on site
                     </button>
-                  </td>
-                  <td className="py-2 pr-4">
-                    <button
-                      type="button"
-                      onClick={() => toggle(r.id, "is_featured", r.is_featured)}
-                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                        r.is_featured ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"
-                      }`}
-                    >
-                      {r.is_featured ? "Featured" : "Not featured"}
-                    </button>
-                  </td>
-                  <td className="py-2 pr-4">
-                    <button
-                      type="button"
-                      onClick={() => toggle(r.id, "is_open", r.is_open)}
-                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                        r.is_open ? "bg-secondary/20 text-secondary" : "bg-destructive/10 text-destructive"
-                      }`}
-                    >
-                      {r.is_open ? "Open" : "Closed"}
-                    </button>
-                  </td>
-                  <td className="py-2 pr-4">
-                    <button
-                      type="button"
-                      onClick={() => startEdit(r)}
-                      className="rounded-full border border-border px-3 py-1 text-xs font-semibold hover:bg-muted"
-                    >
-                      Edit
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    {r.status !== "rejected" && (
+                      <button type="button" onClick={() => setStatus(r, "rejected")} className="rounded-full px-2 py-1.5 text-xs font-bold text-muted-foreground hover:text-destructive">
+                        Reject
+                      </button>
+                    )}
+                  </>
+                )}
+                <button type="button" onClick={() => setEditing(r.id)} aria-label={`Edit ${r.name}`} className="rounded-full border-2 border-primary px-4 py-1.5 text-xs font-bold text-primary hover:bg-primary hover:text-primary-foreground">
+                  Edit
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {matching.length > shown && (
+        <div className="mt-4 text-center">
+          <button type="button" onClick={() => setShown((n) => n + PAGE)} className="rounded-full border border-border bg-white px-6 py-2 text-sm font-semibold hover:bg-muted">
+            Show more ({matching.length - shown} left)
+          </button>
         </div>
       )}
     </div>
-  );
-}
-
-function Field({
-  label,
-  value,
-  onChange,
-  type = "text",
-  required,
-  span2,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  type?: string;
-  required?: boolean;
-  span2?: boolean;
-}) {
-  return (
-    <label className={`flex flex-col gap-1 text-sm ${span2 ? "sm:col-span-2" : ""}`}>
-      {label}
-      <input
-        type={type}
-        required={required}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        step={type === "number" ? "any" : undefined}
-        className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-      />
-    </label>
   );
 }

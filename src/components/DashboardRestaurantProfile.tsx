@@ -14,6 +14,7 @@ type RestaurantProfile = {
   opening_hours: string | null;
   price_range: string | null;
   cover_image_url: string | null;
+  image_url: string | null;
   is_open: boolean;
 };
 
@@ -43,7 +44,7 @@ export default function DashboardRestaurantProfile({ restaurantId }: { restauran
     setSaved(false);
     const { data, error } = await supabase
       .from("restaurants")
-      .select("name, cuisine, area, address, description, phone, whatsapp, opening_hours, price_range, cover_image_url, is_open")
+      .select("name, cuisine, area, address, description, phone, whatsapp, opening_hours, price_range, cover_image_url, image_url, is_open")
       .eq("id", restaurantId)
       .single();
     if (error) {
@@ -62,7 +63,7 @@ export default function DashboardRestaurantProfile({ restaurantId }: { restauran
       whatsapp: r.whatsapp ?? "",
       opening_hours: r.opening_hours ?? "",
       price_range: r.price_range ?? "",
-      cover_image_url: r.cover_image_url ?? "",
+      cover_image_url: r.cover_image_url ?? r.image_url ?? "",
       is_open: r.is_open,
     });
     setError("");
