@@ -1,4 +1,4 @@
-export type Coords = { lat: number; lng: number };
+export type Coords = { lat: number; lng: number; /** Metres, as reported by the device. */ accuracy?: number };
 
 /**
  * Reads the visitor's location only if they have ALREADY allowed it, so just
@@ -15,7 +15,8 @@ export function watchGrantedLocation(onFound: (location: Coords) => void): () =>
     if (cancelled || status?.state !== "granted") return;
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        if (!cancelled) onFound({ lat: position.coords.latitude, lng: position.coords.longitude });
+        if (!cancelled)
+          onFound({ lat: position.coords.latitude, lng: position.coords.longitude, accuracy: position.coords.accuracy });
       },
       () => {},
       { timeout: 10000, maximumAge: 300000 },

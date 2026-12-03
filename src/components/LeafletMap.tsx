@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, Circle, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { MapPin, Clock, Tag, ArrowRight } from "lucide-react";
+import { MapPin, Clock, Tag, ArrowRight, LocateFixed, ExternalLink, Navigation } from "lucide-react";
 import type { Restaurant } from "@/lib/restaurants";
 import { distanceKm } from "@/lib/restaurants";
 import { foodKind, restaurantPhoto, type FoodKind } from "@/lib/foodKind";
 import { useOpenNow } from "@/lib/useOpenNow";
-import { clusterPoints, mainGroup } from "@/lib/mapPoints";
+import { clusterPoints, coreGroup, mainGroup, nearestTo } from "@/lib/mapPoints";
+import { directionsLink } from "@/lib/mapsLinks";
+import type { Coords } from "@/lib/geo";
+import type { MapFocus } from "./RestaurantMap";
 import RatingBadge from "./RatingBadge";
 import RestaurantImage from "./RestaurantImage";
 import ReservationModal from "./ReservationModal";
@@ -18,7 +21,15 @@ import ClaimOfferModal from "./ClaimOfferModal";
 
 const DEFAULT_CENTER = { lat: 23.8103, lng: 90.4125 }; // Dhaka, Bangladesh fallback
 // From this zoom in, every restaurant gets its own pin.
-const SPLIT_ZOOM = 17;
+const SPLIT_ZOOM = 16;
+// "Near me" opens at street level. A device that can only place you roughly
+// (common on laptops) gets a wider view, with a note saying so.
+const NEAR_ZOOM = 17;
+const ROUGH_ZOOM = 14;
+const ROUGH_METRES = 1000;
+// A chosen area never opens wider than this; a chosen part of one, closer still.
+const AREA_ZOOM = 15;
+const PART_ZOOM = 16;
 
 const pinCache = new Map<string, L.DivIcon>();
 
@@ -56,51 +67,165 @@ const USER_LOCATION_ICON = L.divIcon({
 
 type LocatedRestaurant = Restaurant & { latitude: number; longitude: number };
 
-// Moves the existing map instead of recreating it. With no visitor location it
-// frames the busiest city: averaging Dhaka with Chattogram used to open the map
-// on empty countryside between them.
+/**
+ * Runs `move` once the map has a real size. Framing a map that isn't laid out
+ * yet zooms right in on one spot.
+ */
+function whenSized(map: L.Map, move: () => void): (() => void) | undefined {
+  const hasSize = () => map.getSize().x > 100 && map.getSize().y > 100;
+  map.invalidateSize({ animate: false });
+  if (hasSize()) {
+    move();
+    return;
+  }
+  const observer = new ResizeObserver(() => {
+    map.invalidateSize({ animate: false });
+    if (hasSize()) {
+      observer.disconnect();
+      move();
+    }
+  });
+  observer.observe(map.getContainer());
+  return () => observer.disconnect();
+}
+
+function centreOnVisitor(map: L.Map, me: Coords, restaurants: LocatedRestaurant[]) {
+  if ((me.accuracy ?? 0) > ROUGH_METRES) {
+    map.setView(me, ROUGH_ZOOM);
+    return;
+  }
+  map.setView(me, NEAR_ZOOM, { animate: false });
+  // Step back once if street level would show hardly anything.
+  const bounds = map.getBounds();
+  const shown = restaurants.filter((r) => bounds.contains([r.latitude, r.longitude])).length;
+  if (shown < 5) map.setView(me, NEAR_ZOOM - 1, { animate: false });
+}
+
+// Moves the existing map instead of recreating it. A chosen area comes first,
+// then the visitor's own location, then the busiest city: averaging Dhaka with
+// Chattogram used to open the map on empty countryside between them.
 function MapViewController({
   restaurants,
   userLocation,
+  focus,
+  locateTick,
 }: {
   restaurants: LocatedRestaurant[];
-  userLocation?: { lat: number; lng: number } | null;
+  userLocation?: Coords | null;
+  focus?: MapFocus | null;
+  locateTick: number;
 }) {
   const map = useMap();
-  const framed = useMemo(() => mainGroup(restaurants), [restaurants]);
-  const signature = userLocation
-    ? `me:${userLocation.lat},${userLocation.lng}`
-    : `list:${framed.length}:${framed[0]?.id}:${framed[framed.length - 1]?.id}`;
+  const framed = useMemo(() => (focus ? coreGroup(restaurants) : mainGroup(restaurants)), [restaurants, focus]);
+  const listed = `${framed.length}:${framed[0]?.id}:${framed[framed.length - 1]?.id}`;
+  const signature = focus ? `area:${focus.key}:${listed}` : userLocation ? `me:${userLocation.lat},${userLocation.lng}` : `list:${listed}`;
 
-  useEffect(() => {
-    const hasSize = () => map.getSize().x > 100 && map.getSize().y > 100;
-    function move() {
-      if (userLocation) {
-        map.setView(userLocation, 15);
-      } else if (framed.length > 0) {
-        map.fitBounds(L.latLngBounds(framed.map((r) => [r.latitude, r.longitude])), { padding: [30, 30], maxZoom: 16 });
-      }
-    }
-    // Framing a map that has no size yet zooms right in on one spot, so
-    // re-measure first, and wait if the box hasn't been laid out.
-    map.invalidateSize({ animate: false });
-    if (hasSize()) {
-      move();
-      return;
-    }
-    const observer = new ResizeObserver(() => {
-      map.invalidateSize({ animate: false });
-      if (hasSize()) {
-        observer.disconnect();
-        move();
-      }
-    });
-    observer.observe(map.getContainer());
-    return () => observer.disconnect();
+  useEffect(
+    () =>
+      whenSized(map, () => {
+        if (!focus && userLocation) {
+          centreOnVisitor(map, userLocation, restaurants);
+          return;
+        }
+        if (framed.length === 0) return;
+        const bounds = L.latLngBounds(framed.map((r) => [r.latitude, r.longitude]));
+        if (!focus) {
+          map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16 });
+          return;
+        }
+        const fit = map.getBoundsZoom(bounds, false, L.point(40, 40));
+        const least = focus.tight ? PART_ZOOM : AREA_ZOOM;
+        map.setView(bounds.getCenter(), Math.min(NEAR_ZOOM, Math.max(least, fit)), { animate: false });
+      }),
     // Only move when what's being shown changes, not on every re-render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, signature]);
+    [map, signature],
+  );
+
+  // Tapping "Use my location" always brings the map to the visitor, area or not.
+  const handled = useRef(0);
+  useEffect(() => {
+    if (!userLocation || locateTick === handled.current) return;
+    return whenSized(map, () => {
+      handled.current = locateTick;
+      centreOnVisitor(map, userLocation, restaurants);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, locateTick, userLocation]);
+
   return null;
+}
+
+/** Buttons and a short note laid over the map. */
+function MapOverlay({ restaurants, userLocation }: { restaurants: LocatedRestaurant[]; userLocation?: Coords | null }) {
+  const map = useMap();
+  const read = useCallback(() => {
+    const bounds = map.getBounds();
+    const centre = map.getCenter();
+    return {
+      inView: restaurants.filter((r) => bounds.contains([r.latitude, r.longitude])).length,
+      google: `https://www.google.com/maps/search/restaurants/@${centre.lat.toFixed(5)},${centre.lng.toFixed(5)},${map.getZoom()}z`,
+    };
+  }, [map, restaurants]);
+  const [view, setView] = useState(read);
+  useMapEvents({ moveend: () => setView(read()), resize: () => setView(read()) });
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- the count depends on the live map as well as the list
+  useEffect(() => setView(read()), [read]);
+
+  // Clicks and scrolling on these shouldn't drag or zoom the map underneath.
+  const guard = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    L.DomEvent.disableClickPropagation(node);
+    L.DomEvent.disableScrollPropagation(node);
+  }, []);
+
+  const rough = (userLocation?.accuracy ?? 0) > ROUGH_METRES;
+  const button =
+    "flex items-center gap-1.5 rounded-full bg-white px-3 py-2 text-xs font-bold text-secondary shadow-md ring-1 ring-black/10 hover:bg-accent";
+
+  return (
+    <>
+      <div ref={guard} className="absolute right-3 top-3 z-[1000] flex flex-col items-end gap-2">
+        {userLocation && (
+          <button type="button" onClick={() => centreOnVisitor(map, userLocation, restaurants)} className={button}>
+            <LocateFixed className="h-4 w-4 text-primary" />
+            Centre on me
+          </button>
+        )}
+        <a href={view.google} target="_blank" rel="noopener noreferrer" className={`${button} !text-secondary`}>
+          <ExternalLink className="h-3.5 w-3.5 text-primary" />
+          Google Maps
+        </a>
+      </div>
+      <div ref={guard} className="absolute bottom-3 left-3 z-[1000] flex max-w-[75%] flex-col items-start gap-1.5">
+        {rough && (
+          <p className="rounded-xl bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-foreground shadow-md">
+            Your device only gave a rough location (within about {Math.round((userLocation!.accuracy ?? 0) / 100) / 10} km).
+          </p>
+        )}
+        <div className="flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-xs font-bold text-foreground shadow-md">
+          <span role="status">
+            {view.inView === 0 ? "No listed places in this view" : `${view.inView} place${view.inView === 1 ? "" : "s"} in view`}
+          </span>
+          {view.inView === 0 && restaurants.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                const from = userLocation ?? map.getCenter();
+                const near = nearestTo(from, restaurants, 5);
+                map.fitBounds(L.latLngBounds([[from.lat, from.lng], ...near.map((r) => [r.latitude, r.longitude] as [number, number])]), {
+                  padding: [40, 40],
+                });
+              }}
+              className="font-extrabold text-primary underline"
+            >
+              Show nearest
+            </button>
+          )}
+        </div>
+      </div>
+    </>
+  );
 }
 
 function PopupCard({
@@ -183,13 +308,24 @@ function PopupCard({
         )}
       </div>
 
-      <Link
-        href={`/restaurant/${restaurant.id}`}
-        className="mt-1.5 flex items-center justify-center gap-1 text-[11px] font-semibold !text-secondary hover:underline"
-      >
-        View details &amp; reviews
-        <ArrowRight className="h-3 w-3" />
-      </Link>
+      <div className="mt-1.5 flex items-center justify-between gap-2">
+        <a
+          href={directionsLink(restaurant)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-1 text-[11px] font-semibold !text-primary hover:underline"
+        >
+          <Navigation className="h-3 w-3" />
+          Directions
+        </a>
+        <Link
+          href={`/restaurant/${restaurant.id}`}
+          className="flex items-center gap-1 text-[11px] font-semibold !text-secondary hover:underline"
+        >
+          Details &amp; reviews
+          <ArrowRight className="h-3 w-3" />
+        </Link>
+      </div>
     </div>
   );
 }
@@ -206,10 +342,19 @@ function RestaurantPins({
   onClaim: (id: string) => void;
 }) {
   const map = useMap();
-  const [zoom, setZoom] = useState(() => map.getZoom());
-  useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
+  const [view, setView] = useState(() => ({ zoom: map.getZoom(), bounds: map.getBounds() }));
+  const readView = () => setView({ zoom: map.getZoom(), bounds: map.getBounds() });
+  useMapEvents({ moveend: readView, zoomend: readView });
 
-  const groups = useMemo(() => clusterPoints(restaurants, zoom, SPLIT_ZOOM), [restaurants, zoom]);
+  const groups = useMemo(() => {
+    // Up close, draw only what is on or just off the screen: hundreds of pins
+    // elsewhere in the country would only slow the phone down.
+    const near =
+      view.zoom >= SPLIT_ZOOM
+        ? restaurants.filter((r) => view.bounds.pad(0.75).contains([r.latitude, r.longitude]))
+        : restaurants;
+    return clusterPoints(near, view.zoom, SPLIT_ZOOM);
+  }, [restaurants, view]);
 
   return (
     <>
@@ -264,9 +409,13 @@ function RestaurantPins({
 export default function LeafletMap({
   restaurants,
   userLocation,
+  focus,
+  locateTick = 0,
 }: {
   restaurants: LocatedRestaurant[];
-  userLocation?: { lat: number; lng: number } | null;
+  userLocation?: Coords | null;
+  focus?: MapFocus | null;
+  locateTick?: number;
 }) {
   // The modals live outside the popup, so they stay open if the pin regroups.
   const [reserveId, setReserveId] = useState<string | null>(null);
@@ -275,8 +424,9 @@ export default function LeafletMap({
   const reserving = restaurants.find((r) => r.id === reserveId) ?? null;
   const claiming = restaurants.find((r) => r.id === claimId) ?? null;
   const [initialCenter] = useState(() => {
-    const first = mainGroup(restaurants)[0];
-    return userLocation ?? (first ? { lat: first.latitude, lng: first.longitude } : DEFAULT_CENTER);
+    const first = (focus ? coreGroup(restaurants) : mainGroup(restaurants))[0];
+    const place = first ? { lat: first.latitude, lng: first.longitude } : null;
+    return (focus ? place : (userLocation ?? place)) ?? DEFAULT_CENTER;
   });
 
   return (
@@ -288,13 +438,23 @@ export default function LeafletMap({
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           maxZoom={19}
         />
-        <MapViewController restaurants={restaurants} userLocation={userLocation} />
         <RestaurantPins
           restaurants={restaurants}
           userLocation={userLocation}
           onReserve={setReserveId}
           onClaim={setClaimId}
         />
+        <MapOverlay restaurants={restaurants} userLocation={userLocation} />
+        {/* Last on purpose: it moves the map at once, so the pieces above must already be listening. */}
+        <MapViewController restaurants={restaurants} userLocation={userLocation} focus={focus} locateTick={locateTick} />
+
+        {userLocation?.accuracy !== undefined && userLocation.accuracy > 30 && (
+          <Circle
+            center={userLocation}
+            radius={userLocation.accuracy}
+            pathOptions={{ color: "#2563eb", weight: 1, fillOpacity: 0.08, interactive: false }}
+          />
+        )}
 
         {userLocation && (
           <Marker position={[userLocation.lat, userLocation.lng]} icon={USER_LOCATION_ICON} zIndexOffset={1000}>

@@ -30,6 +30,8 @@ export default async function ExplorePage({
           initialQuery={text(params.q) ?? ""}
           initialFilters={filtersFromParams(params)}
           initialSort={text(params.sort) ?? null}
+          initialZone={text(params.zone) ?? null}
+          initialSpot={text(params.spot) ?? null}
           topAd={<AdSlotList slot="explore_top" />}
           sidebarAd={<AdSlotList slot="sidebar" />}
           cardAd={<AdSlotList slot="restaurant_card" />}

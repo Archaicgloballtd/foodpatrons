@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { MapPin, Search, Sparkles, Star, ArrowDownAZ, SlidersHorizontal, Wallet, X } from "lucide-react";
 import type { Restaurant } from "@/lib/restaurants";
 import { distanceKm } from "@/lib/restaurants";
@@ -25,6 +25,9 @@ import {
   type Filters,
 } from "@/lib/filters";
 import FilterPanel from "./FilterPanel";
+import AreaBreakdown from "./AreaBreakdown";
+import { breakDownArea, narrow } from "@/lib/areaParts";
+import type { Coords } from "@/lib/geo";
 
 type LocationStatus = "idle" | "loading" | "success" | "error";
 type SortOption = "recommended" | "rating" | "distance" | "name" | "price";
@@ -51,6 +54,8 @@ export default function ExploreExperience({
   initialQuery = "",
   initialFilters = NO_FILTERS,
   initialSort = null,
+  initialZone = null,
+  initialSpot = null,
 }: {
   restaurants: Restaurant[];
   error: string | null;
@@ -61,8 +66,14 @@ export default function ExploreExperience({
   initialQuery?: string;
   initialFilters?: Filters;
   initialSort?: string | null;
+  initialZone?: string | null;
+  initialSpot?: string | null;
 }) {
-  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [userLocation, setUserLocation] = useState<Coords | null>(null);
+  const [locateTick, setLocateTick] = useState(0);
+  const mapRef = useRef<HTMLDivElement>(null);
+  // Set when "Use my location" moved someone off an area they weren't in, so they can go back.
+  const [leftArea, setLeftArea] = useState<{ area: string; query: string; filters: Filters } | null>(null);
   const [locationStatus, setLocationStatus] = useState<LocationStatus>("idle");
   const [categoryOverride, setCategoryOverride] = useState<string | null>(null);
   const category = categoryOverride ?? initialCategory;
@@ -95,8 +106,31 @@ export default function ExploreExperience({
   const matched = useMemo(() => applyFilters(base, traits, filters), [base, traits, filters]);
   const filterCount = countFilters(filters);
 
+  // One chosen area (from the filters, or named in the search) can be broken down further.
+  const focusArea = filters.areas.length === 1 ? filters.areas[0] : filters.areas.length === 0 && query ? asked.area : null;
+  // The picks belong to the area they were made in, so a new area starts fresh.
+  const [picked, setPicked] = useState<{ area: string | null; zone: string | null; spot: string | null }>({
+    area: initialZone || initialSpot ? focusArea : null,
+    zone: initialZone,
+    spot: initialSpot,
+  });
+  const zoneId = picked.area === focusArea ? picked.zone : null;
+  const spotId = picked.area === focusArea ? picked.spot : null;
+  const parts = useMemo(() => (focusArea ? breakDownArea(focusArea, restaurants, zoneId) : null), [focusArea, restaurants, zoneId]);
+  const narrowed = useMemo(
+    () => (focusArea ? narrow(focusArea, restaurants, matched, zoneId, spotId) : matched),
+    [focusArea, restaurants, matched, zoneId, spotId],
+  );
+  const pickedNames = parts
+    ? [parts.zones.find((p) => p.id === zoneId)?.label, [...parts.sides, ...parts.roads].find((p) => p.id === spotId)?.label].filter(Boolean)
+    : [];
+  const mapFocus = useMemo(
+    () => (focusArea ? { key: `${focusArea}|${zoneId}|${spotId}`, tight: !!(zoneId || spotId) || /\d$/.test(focusArea) } : null),
+    [focusArea, zoneId, spotId],
+  );
+
   const filtered = useMemo(() => {
-    const sorted = [...matched];
+    const sorted = [...narrowed];
 
     // Places without a trustworthy pin sort after everything with a real distance.
     const away = (r: Restaurant) =>
@@ -126,7 +160,7 @@ export default function ExploreExperience({
     }
 
     return sorted;
-  }, [matched, userLocation, sortBy]);
+  }, [narrowed, userLocation, sortBy]);
 
   const ratedCount = filtered.filter((r) => r.rating).length;
 
@@ -167,6 +201,7 @@ export default function ExploreExperience({
   }
 
   function changeFilters(next: Filters) {
+    setLeftArea(null);
     setFilters(next);
     setVisibleCount(PAGE_SIZE);
   }
@@ -179,11 +214,14 @@ export default function ExploreExperience({
     if (category !== "All") params.set("category", category);
     for (const [key, value] of Object.entries(filtersToParams(filters))) params.set(key, value);
     if (sortChoice) params.set("sort", sortChoice);
+    if (zoneId) params.set("zone", zoneId);
+    if (spotId) params.set("spot", spotId);
     const text = params.toString();
     window.history.replaceState(window.history.state, "", text ? `?${text}` : window.location.pathname);
-  }, [query, category, filters, sortChoice]);
+  }, [query, category, filters, sortChoice, zoneId, spotId]);
 
   function handleQueryChange(value: string) {
+    setLeftArea(null);
     setQuery(value);
     setSortChoice(null);
     setVisibleCount(PAGE_SIZE);
@@ -196,7 +234,8 @@ export default function ExploreExperience({
     setFilters(NO_FILTERS);
   }
 
-  function handleUseMyLocation() {
+  /** `showMe` is true for the location button, which means "show me what's around". */
+  function handleUseMyLocation(showMe = false) {
     if (!navigator.geolocation) {
       setLocationStatus("error");
       return;
@@ -204,8 +243,29 @@ export default function ExploreExperience({
     setLocationStatus("loading");
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        setUserLocation({ lat: position.coords.latitude, lng: position.coords.longitude });
+        setUserLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+        });
         setLocationStatus("success");
+        setLocateTick((tick) => tick + 1);
+        // Bring the map into view so the move is seen.
+        mapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        // Away from the chosen area, keeping it would leave an empty map around them.
+        const here = { lat: position.coords.latitude, lng: position.coords.longitude };
+        const inReach = narrowed.some(
+          (r) => r.latitude !== null && r.longitude !== null && distanceKm(here, { lat: r.latitude, lng: r.longitude }) <= 1.5,
+        );
+        const somethingNear = restaurants.some(
+          (r) => r.latitude !== null && r.longitude !== null && distanceKm(here, { lat: r.latitude, lng: r.longitude }) <= 1.5,
+        );
+        if (showMe && focusArea && !inReach && somethingNear) {
+          setLeftArea({ area: focusArea, query, filters });
+          if (asked.area) setQuery("");
+          setFilters((current) => ({ ...current, areas: [] }));
+          setVisibleCount(PAGE_SIZE);
+        }
       },
       () => setLocationStatus("error"),
       { timeout: 10000 },
@@ -230,7 +290,7 @@ export default function ExploreExperience({
         <div className="mx-auto flex max-w-6xl items-center gap-2">
           <button
             type="button"
-            onClick={handleUseMyLocation}
+            onClick={() => handleUseMyLocation(true)}
             disabled={locationStatus === "loading"}
             aria-label={locationStatus === "success" ? "Using your location" : "Use my location"}
             className={`flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-primary text-sm sm:w-auto sm:px-4 font-semibold transition-colors disabled:opacity-60 ${
@@ -329,18 +389,60 @@ export default function ExploreExperience({
       <div className="mx-auto w-full max-w-6xl flex-1 px-4 pb-10 sm:px-6">
         {topAd && <div className="mt-4">{topAd}</div>}
 
+        {leftArea && (
+          <p role="status" className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-accent px-4 py-3 text-sm font-semibold text-accent-foreground">
+            Showing places near you instead of {leftArea.area}.
+            <button
+              type="button"
+              onClick={() => {
+                setQuery(leftArea.query);
+                setFilters(leftArea.filters);
+                setLeftArea(null);
+              }}
+              className="font-extrabold underline"
+            >
+              Back to {leftArea.area}
+            </button>
+          </p>
+        )}
+
+        {focusArea && parts && (
+          <AreaBreakdown
+            area={focusArea}
+            parts={parts}
+            results={matched}
+            zoneId={zoneId}
+            spotId={spotId}
+            // A road or side picked in one part may not exist in another.
+            onZone={(id) => {
+              setPicked({ area: focusArea, zone: id, spot: null });
+              setVisibleCount(PAGE_SIZE);
+            }}
+            onSpot={(id) => {
+              setPicked({ area: focusArea, zone: zoneId, spot: id });
+              setVisibleCount(PAGE_SIZE);
+            }}
+          />
+        )}
+
         {/* Map — comes right after the search bar so you can see what's around
             before scrolling into the list. Still lazy-mounted so the Leaflet
             chunk and marker icons don't load until this section is reached. */}
-        <div className="mt-4">
+        <div ref={mapRef} className="mt-4 scroll-mt-40">
           <LazyMount
             placeholder={
-              <div className="flex h-80 items-center justify-center rounded-2xl bg-muted/60 text-sm text-muted-foreground sm:h-[420px]">
+              <div className="flex h-96 items-center justify-center rounded-2xl bg-muted/60 text-sm text-muted-foreground sm:h-[460px]">
                 Loading map…
               </div>
             }
           >
-            <RestaurantMap restaurants={filtered} userLocation={userLocation} mapHeightClass="h-80 sm:h-[420px]" />
+            <RestaurantMap
+              restaurants={filtered}
+              userLocation={userLocation}
+              focus={mapFocus}
+              locateTick={locateTick}
+              mapHeightClass="h-96 sm:h-[460px]"
+            />
           </LazyMount>
         </div>
 
@@ -351,6 +453,7 @@ export default function ExploreExperience({
           <h2 className="text-lg font-bold text-foreground">
             {filtered.length} restaurant{filtered.length === 1 ? "" : "s"}
             {category !== "All" ? ` · ${categories.find((c) => c.key === category)?.label ?? category}` : ""}
+            {pickedNames.length > 0 ? ` · ${pickedNames.join(", ")}` : ""}
           </h2>
 
           {filterCount > 0 && (
@@ -485,7 +588,7 @@ export default function ExploreExperience({
           filters={filters}
           onChange={changeFilters}
           counts={counts}
-          resultCount={matched.length}
+          resultCount={narrowed.length}
           totalPlaces={base.length}
           onClose={() => setPanelOpen(false)}
         />

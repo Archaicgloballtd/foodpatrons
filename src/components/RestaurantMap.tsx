@@ -3,6 +3,10 @@
 import dynamic from "next/dynamic";
 import { MapPin } from "lucide-react";
 import type { Restaurant } from "@/lib/restaurants";
+import type { Coords } from "@/lib/geo";
+
+/** A chosen area to frame. `tight` for a part of one, which opens closer. */
+export type MapFocus = { key: string; tight: boolean };
 
 // Leaflet touches `window` at import time, which breaks Next.js's server
 // render pass for this "use client" component. Loading it only on the
@@ -19,9 +23,14 @@ export default function RestaurantMap({
   userLocation,
   fullHeight = false,
   mapHeightClass,
+  focus,
+  locateTick,
 }: {
   restaurants: Restaurant[];
-  userLocation?: { lat: number; lng: number } | null;
+  userLocation?: Coords | null;
+  focus?: MapFocus | null;
+  /** Changes each time the visitor asks to be shown where they are. */
+  locateTick?: number;
   fullHeight?: boolean;
   mapHeightClass?: string;
 }) {
@@ -51,7 +60,7 @@ export default function RestaurantMap({
   // isolate keeps the map's high z-index layers underneath pop-up windows and the header.
   return (
     <div className={`${heightClass} isolate overflow-hidden rounded-2xl border border-border shadow-md shadow-primary/10`}>
-      <LeafletMap restaurants={located} userLocation={userLocation} />
+      <LeafletMap restaurants={located} userLocation={userLocation} focus={focus} locateTick={locateTick} />
     </div>
   );
 }

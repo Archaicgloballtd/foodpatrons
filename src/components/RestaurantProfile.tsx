@@ -4,6 +4,7 @@ import { useState } from "react";
 import { motion } from "motion/react";
 import {
   MapPin,
+  Navigation,
   Clock,
   Phone,
   MessageCircle,
@@ -20,6 +21,7 @@ import { restaurantPhoto } from "@/lib/foodKind";
 import { useOpenNow } from "@/lib/useOpenNow";
 import RestaurantMap from "./RestaurantMap";
 import ReservationModal from "./ReservationModal";
+import { directionsLink } from "@/lib/mapsLinks";
 import ClaimOfferModal from "./ClaimOfferModal";
 import RestaurantReviews from "./RestaurantReviews";
 import RestaurantMenu from "./RestaurantMenu";
@@ -67,6 +69,16 @@ export default function RestaurantProfile({ restaurant }: { restaurant: Restaura
             <MapPin className="h-4 w-4" />
             {restaurant.area ?? restaurant.address ?? "—"}
           </span>
+          {/* Searched by name: a single page can't tell whether its map pin is a stand-in. */}
+          <a
+            href={directionsLink({ ...restaurant, rough_pin: true })}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1 font-semibold text-primary hover:underline"
+          >
+            <Navigation className="h-4 w-4" />
+            Find on Google Maps
+          </a>
           {restaurant.opening_hours && (
             <span className="flex items-center gap-1 text-muted-foreground">
               <Clock className="h-4 w-4" />

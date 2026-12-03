@@ -26,6 +26,24 @@ export function mainGroup<T extends Point>(places: T[]): T[] {
   return near.length > 0 ? near : places.filter((p) => roughKm(p, places[0]) <= MAIN_GROUP_KM);
 }
 
+/**
+ * The heart of a chosen area: places with exact pins where there are enough,
+ * with the farthest few dropped so one straggler can't zoom the map out.
+ */
+export function coreGroup<T extends Point & { rough_pin?: boolean }>(places: T[]): T[] {
+  const exact = places.filter((p) => !p.rough_pin);
+  const usable = exact.length >= 3 ? exact : places;
+  if (usable.length <= 4) return usable;
+  const centre = { latitude: median(usable.map((p) => p.latitude)), longitude: median(usable.map((p) => p.longitude)) };
+  return [...usable].sort((a, b) => roughKm(a, centre) - roughKm(b, centre)).slice(0, Math.ceil(usable.length * 0.85));
+}
+
+/** The nearest places to a point, closest first. */
+export function nearestTo<T extends Point>(point: { lat: number; lng: number }, places: T[], count: number): T[] {
+  const from = { latitude: point.lat, longitude: point.lng };
+  return [...places].sort((a, b) => roughKm(a, from) - roughKm(b, from)).slice(0, count);
+}
+
 // Web Mercator, the projection the map tiles use.
 function toPixels(point: Point, zoom: number) {
   const size = 256 * 2 ** zoom;
