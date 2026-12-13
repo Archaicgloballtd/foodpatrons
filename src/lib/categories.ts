@@ -28,31 +28,31 @@ export type Category = {
 };
 
 export const categories: Category[] = [
-  { key: "open-now", label: "Open Now", icon: Clock, color: "#42916f" },
-  { key: "book-tonight", label: "Book Tonight", icon: CalendarCheck, color: "#7652cd" },
-  { key: "cafe", label: "Cafe", icon: Coffee, color: "#966835" },
-  { key: "rooftop", label: "Rooftop", icon: Building2, color: "#3d83b4" },
-  { key: "buffet", label: "Buffet", icon: UtensilsCrossed, color: "#b14dbe" },
-  { key: "pizza", label: "Pizza", icon: Pizza, color: "#cb4957", keywords: ["pizza", "pizzeria", "italian"] },
-  { key: "burger", label: "Burgers", icon: Sandwich, color: "#c98145", keywords: ["burger", "fast food", "sandwich"] },
-  { key: "steak", label: "Steak & Grill", icon: Beef, color: "#8f3141", keywords: ["steak", "grill", "bbq", "barbecue", "barbeque"] },
+  { key: "open-now", label: "Open Now", icon: Clock, color: "#24946b" },
+  { key: "book-tonight", label: "Book Tonight", icon: CalendarCheck, color: "#7a43e3" },
+  { key: "cafe", label: "Cafe", icon: Coffee, color: "#9e641c" },
+  { key: "rooftop", label: "Rooftop", icon: Building2, color: "#2084c1" },
+  { key: "buffet", label: "Buffet", icon: UtensilsCrossed, color: "#bb36cc" },
+  { key: "pizza", label: "Pizza", icon: Pizza, color: "#da304d", keywords: ["pizza", "pizzeria", "italian"] },
+  { key: "burger", label: "Burgers", icon: Sandwich, color: "#d47a25", keywords: ["burger", "fast food", "sandwich"] },
+  { key: "steak", label: "Steak & Grill", icon: Beef, color: "#9a1f3c", keywords: ["steak", "grill", "bbq", "barbecue", "barbeque"] },
   {
     key: "rice",
     label: "Rice & Biryani",
-    icon: Wheat, color: "#d56c43",
+    icon: Wheat, color: "#e45f25",
     keywords: ["rice", "biryani", "biriyani", "polao", "pulao", "tehari", "khichuri", "kacchi"],
   },
   {
     key: "noodles",
     label: "Noodles",
-    icon: Soup, color: "#36726c",
+    icon: Soup, color: "#20756d",
     keywords: ["noodle", "ramen", "chinese", "thai", "hakka", "dim sum", "pho"],
   },
-  { key: "seafood", label: "Seafood", icon: Fish, color: "#3c6bcc", keywords: ["seafood", "sea food", "fish", "sushi"] },
+  { key: "seafood", label: "Seafood", icon: Fish, color: "#2d66e1", keywords: ["seafood", "sea food", "fish", "sushi"] },
   {
     key: "dessert",
     label: "Desserts",
-    icon: Cake, color: "#c64c79",
+    icon: Cake, color: "#d53678",
     keywords: ["dessert", "cake", "bakery", "chocolate", "ice cream", "pastry", "patisserie"],
   },
 ];
