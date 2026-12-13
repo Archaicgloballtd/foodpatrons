@@ -101,7 +101,7 @@ export default function EventsExperience({
                 initial={{ opacity: 0, y: 16 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: "-40px" }}
-                whileHover={{ y: -3, boxShadow: "0 8px 24px rgba(0,0,0,0.08)" }}
+                whileHover={{ y: -3, boxShadow: "0 8px 24px rgba(0, 0, 0,0.08)" }}
                 transition={{ duration: 0.3, delay: Math.min(i, 5) * 0.05 }}
                 className="flex gap-4 rounded-2xl border border-border bg-card p-4"
               >

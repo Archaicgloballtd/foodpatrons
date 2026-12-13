@@ -4,7 +4,7 @@ import { Coffee, Pizza, Soup, Fish, Beef, Cake, Sandwich, Utensils, type LucideP
 // illustrated tile themed to the cuisine, instead of a blank grey box. It's
 // deliberately an illustration, never a stock photo passed off as the place.
 
-const PALETTE = ["#F97316", "#8B5CF6", "#14B8A6", "#FF6B6B", "#EAB308", "#1B2560"];
+const PALETTE = ["#dc885c", "#866fcd", "#63b0a4", "#e18480", "#dab86b", "#212a4e"];
 
 function hash(text: string): number {
   let h = 0;

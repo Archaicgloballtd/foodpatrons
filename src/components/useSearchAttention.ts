@@ -3,8 +3,8 @@
 import { useEffect, useState, type RefObject } from "react";
 import { useAnimationControls, useReducedMotion } from "motion/react";
 
-const RESTING_SHADOW = "0px 0px 0px 0px rgba(255, 196, 46, 0), 0px 6px 18px 0px rgba(238, 75, 18, 0.18)";
-const GLOW_SHADOW = "0px 0px 0px 7px rgba(255, 196, 46, 0.75), 0px 16px 44px 4px rgba(238, 75, 18, 0.6)";
+const RESTING_SHADOW = "0px 0px 0px 0px rgba(238, 201, 124, 0), 0px 6px 18px 0px rgba(207, 107, 79, 0.18)";
+const GLOW_SHADOW = "0px 0px 0px 7px rgba(238, 201, 124, 0.45), 0px 16px 44px 4px rgba(207, 107, 79, 0.3)";
 
 const EXAMPLES = ["Gulshan best rated", "Pizza in Banani", "Cafes in Dhanmondi", "Biryani in Uttara"];
 

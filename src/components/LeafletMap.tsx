@@ -452,7 +452,7 @@ export default function LeafletMap({
           <Circle
             center={userLocation}
             radius={userLocation.accuracy}
-            pathOptions={{ color: "#2563eb", weight: 1, fillOpacity: 0.08, interactive: false }}
+            pathOptions={{ color: "#446dc0", weight: 1, fillOpacity: 0.08, interactive: false }}
           />
         )}
 

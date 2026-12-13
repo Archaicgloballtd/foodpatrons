@@ -107,7 +107,7 @@ export default function RestaurantCard({
       initial={{ opacity: 0, y: 16 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}
-      whileHover={{ y: -4, boxShadow: "0 8px 24px rgba(0,0,0,0.08)" }}
+      whileHover={{ y: -4, boxShadow: "0 8px 24px rgba(0, 0, 0,0.08)" }}
       transition={{ duration: 0.3 }}
       className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
     >

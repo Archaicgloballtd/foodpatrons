@@ -26,32 +26,32 @@ const ARMS: Record<Pose, { left: string; right: string }> = {
 const EYES: Record<Pose, React.ReactNode> = {
   wave: (
     <>
-      <circle cx="54" cy="62" r="4.5" fill="#1B2560" />
-      <circle cx="76" cy="62" r="4.5" fill="#1B2560" />
+      <circle cx="54" cy="62" r="4.5" fill="#212a4e" />
+      <circle cx="76" cy="62" r="4.5" fill="#212a4e" />
     </>
   ),
   search: (
     <>
-      <circle cx="54" cy="62" r="4.5" fill="#1B2560" />
-      <circle cx="76" cy="62" r="4.5" fill="#1B2560" />
+      <circle cx="54" cy="62" r="4.5" fill="#212a4e" />
+      <circle cx="76" cy="62" r="4.5" fill="#212a4e" />
     </>
   ),
   sad: (
     <>
-      <path d="M49 60c2-3 7-3 9 0" stroke="#1B2560" strokeWidth="3" fill="none" strokeLinecap="round" />
-      <path d="M71 60c2-3 7-3 9 0" stroke="#1B2560" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <path d="M49 60c2-3 7-3 9 0" stroke="#212a4e" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <path d="M71 60c2-3 7-3 9 0" stroke="#212a4e" strokeWidth="3" fill="none" strokeLinecap="round" />
     </>
   ),
   sleep: (
     <>
-      <path d="M49 63c2 2 7 2 9 0" stroke="#1B2560" strokeWidth="3" fill="none" strokeLinecap="round" />
-      <path d="M71 63c2 2 7 2 9 0" stroke="#1B2560" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <path d="M49 63c2 2 7 2 9 0" stroke="#212a4e" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <path d="M71 63c2 2 7 2 9 0" stroke="#212a4e" strokeWidth="3" fill="none" strokeLinecap="round" />
     </>
   ),
   cheer: (
     <>
-      <path d="M49 63c2-3 7-3 9 0" stroke="#1B2560" strokeWidth="3" fill="none" strokeLinecap="round" />
-      <path d="M71 63c2-3 7-3 9 0" stroke="#1B2560" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <path d="M49 63c2-3 7-3 9 0" stroke="#212a4e" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <path d="M71 63c2-3 7-3 9 0" stroke="#212a4e" strokeWidth="3" fill="none" strokeLinecap="round" />
     </>
   ),
 };
@@ -65,9 +65,9 @@ const MOUTHS: Record<Pose, string> = {
 };
 
 const BODY_COLORS: Record<string, string> = {
-  orange: "#F97316",
-  purple: "#8B5CF6",
-  turquoise: "#14B8A6",
+  orange: "#dc885c",
+  purple: "#866fcd",
+  turquoise: "#63b0a4",
 };
 
 export default function Mascot({
@@ -106,24 +106,24 @@ export default function Mascot({
         d="M65 18c24 0 40 18 40 42s-16 46-40 46-40-22-40-46 16-42 40-42z"
         fill={body}
       />
-      <ellipse cx="50" cy="44" rx="9" ry="6" fill="#FFFFFF" opacity="0.25" />
+      <ellipse cx="50" cy="44" rx="9" ry="6" fill="#ffffff" opacity="0.25" />
 
       {/* chef hat */}
       <path
         d="M42 26c0-9 8-15 16-12 3-8 15-8 18 0 8-3 16 3 16 12 0 3-2 5-4 5H46c-2 0-4-2-4-5z"
-        fill="#FFFFFF"
-        stroke="#EDEDED"
+        fill="#ffffff"
+        stroke="#ededed"
         strokeWidth="1"
       />
-      <rect x="44" y="27" width="42" height="7" rx="3.5" fill="#FFFFFF" />
+      <rect x="44" y="27" width="42" height="7" rx="3.5" fill="#ffffff" />
 
       {/* cheeks */}
-      <circle cx="46" cy="72" r="5" fill="#FF6B6B" opacity="0.45" />
-      <circle cx="84" cy="72" r="5" fill="#FF6B6B" opacity="0.45" />
+      <circle cx="46" cy="72" r="5" fill="#e18480" opacity="0.45" />
+      <circle cx="84" cy="72" r="5" fill="#e18480" opacity="0.45" />
 
       {/* eyes + mouth */}
       {EYES[pose]}
-      <path d={MOUTHS[pose]} stroke="#1B2560" strokeWidth="3.5" fill="none" strokeLinecap="round" />
+      <path d={MOUTHS[pose]} stroke="#212a4e" strokeWidth="3.5" fill="none" strokeLinecap="round" />
     </svg>
   );
 }

@@ -14,7 +14,7 @@ import PartyChatModal from "./PartyChatModal";
 const DEFAULT_CENTER = { lat: 23.7925, lng: 90.4078 }; // Gulshan/Banani, Dhaka
 
 function partyIcon(): L.Icon {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="38" viewBox="0 0 30 38"><path d="M15 0C6.716 0 0 6.716 0 15c0 11.25 15 23 15 23s15-11.75 15-23C30 6.716 23.284 0 15 0z" fill="#f4511e"/><text x="15" y="20" font-size="16" text-anchor="middle" dominant-baseline="middle">🎉</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="38" viewBox="0 0 30 38"><path d="M15 0C6.716 0 0 6.716 0 15c0 11.25 15 23 15 23s15-11.75 15-23C30 6.716 23.284 0 15 0z" fill="#d47054"/><text x="15" y="20" font-size="16" text-anchor="middle" dominant-baseline="middle">🎉</text></svg>`;
   return L.icon({
     iconUrl: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
     iconSize: [30, 38],
@@ -90,7 +90,7 @@ export default function PartyMap({ parties, onChanged }: { parties: PartyWithRes
                         <button
                           type="button"
                           onClick={() => setOpenChatFor(party)}
-                          className="flex w-full items-center justify-center gap-1 rounded-full bg-[#22C55E] px-3 py-1.5 text-[11px] font-semibold text-white hover:opacity-90"
+                          className="flex w-full items-center justify-center gap-1 rounded-full bg-[#69bb7b] px-3 py-1.5 text-[11px] font-semibold text-white hover:opacity-90"
                         >
                           <MessageCircle className="h-3 w-3" />
                           Open chat
@@ -100,7 +100,7 @@ export default function PartyMap({ parties, onChanged }: { parties: PartyWithRes
                           type="button"
                           onClick={() => handleJoin(party)}
                           disabled={!user || isFull || joiningId === party.id}
-                          className="w-full rounded-full bg-[#F97316] px-3 py-1.5 text-[11px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                          className="w-full rounded-full bg-[#dc885c] px-3 py-1.5 text-[11px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
                         >
                           {isFull ? "Full" : joiningId === party.id ? "Joining…" : !user ? "Sign in to join" : "Join"}
                         </button>
