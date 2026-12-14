@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { MapPin, Search, Sparkles, Compass } from "lucide-react";
-import { NumeralRow, NumeralSides } from "./BanglaNumerals";
+import { IdeaRow, IdeaSides, useSearchIdeas } from "./SearchIdeas";
 import { useSearchSuggestions } from "./useSearchSuggestions";
 import { useSearchAttention } from "./useSearchAttention";
 import { useSession } from "@/lib/auth";
@@ -31,6 +31,8 @@ export default function Hero({
   const [searchUsed, setSearchUsed] = useState(false);
   const searchRef = useRef<HTMLFormElement>(null);
   const { controls, restingShadow, placeholder } = useSearchAttention(searchRef, searchUsed);
+
+  const ideas = useSearchIdeas(restaurants);
 
   function runSearch(query: string) {
     const q = query.trim();
@@ -109,7 +111,7 @@ export default function Hero({
             "radial-gradient(ellipse 38rem 68% at 50% 68%, rgb(50 31 99 / 0.82), rgb(50 31 99 / 0.55) 55%, transparent)",
         }}
       />
-      <NumeralSides />
+      <IdeaSides ideas={ideas} />
 
       <div className="relative">
         <motion.span
@@ -205,7 +207,7 @@ export default function Hero({
         )}
 
         <div className="mx-auto mt-6 max-w-4xl pb-10 sm:pb-28">
-          <NumeralRow />
+          <IdeaRow ideas={ideas} textShadow={TEXT_SHADOW} />
         </div>
       </div>
     </section>
