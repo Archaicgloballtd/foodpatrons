@@ -44,7 +44,7 @@ export default function Logo({
           <span className="text-lg font-extrabold tracking-tight text-foreground">
             foodpatrons
           </span>
-          <span className="text-[11px] font-medium text-primary">make food friends</span>
+          <span className="text-[11px] font-medium text-primary">a foodsocial platform</span>
         </span>
       )}
     </span>

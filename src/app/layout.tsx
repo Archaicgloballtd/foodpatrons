@@ -12,7 +12,7 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: "foodpatrons — Restaurant deals and table booking in Dhaka",
+  title: "foodpatrons — Social platform for foodies",
   description: "Find restaurant deals and book tables in Dhaka.",
 };
 

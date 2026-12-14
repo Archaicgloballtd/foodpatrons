@@ -3,7 +3,9 @@
 // Explore results both read a search the same way, so the counts always agree.
 import { restaurantMatchesCategory } from "./categories";
 import { CUISINES, CUISINE_BY_KEY, cuisinesOf, isRooftop } from "./cuisines";
+import { comparePlaces } from "./ranking";
 import type { Restaurant } from "./restaurants";
+import type { Coords } from "./geo";
 
 export type Searchable = Pick<
   Restaurant,
@@ -19,6 +21,9 @@ export type Searchable = Pick<
   | "offer"
   | "is_open"
   | "opening_hours"
+  | "latitude"
+  | "longitude"
+  | "rough_pin"
 >;
 
 /** Lower case, no punctuation, and "gulshan2" read as "gulshan 2". */
@@ -208,7 +213,7 @@ export type Suggestion =
       detail: string;
       query: string;
     }
-  | { kind: "place"; group: string; id: string; label: string; detail: string };
+  | { kind: "place"; group: string; id: string; label: string; detail: string; /** Set on a paid suggestion. */ adId?: string };
 
 function count(n: number): string {
   return `${n} place${n === 1 ? "" : "s"}`;
@@ -222,7 +227,7 @@ const ASKS = {
 const asks = (kind: keyof typeof ASKS, raw: string, whole: string) =>
   ASKS[kind].test(raw) || (raw.length >= 3 && whole.startsWith(raw));
 
-export function buildSuggestions(items: Searchable[], query: string): Suggestion[] {
+export function buildSuggestions(items: Searchable[], query: string, here: Coords | null = null): Suggestion[] {
   const raw = normalize(query);
   const areas = areaNames(items);
   const found: Suggestion[] = [];
@@ -363,12 +368,14 @@ export function buildSuggestions(items: Searchable[], query: string): Suggestion
     }
   }
 
+  // Names that start with what was typed, then by distance and rating.
+  const usual = comparePlaces(here);
   const names: Suggestion[] = items
     .filter((r) => normalize(r.name).includes(raw))
     .sort(
       (a, b) =>
         Number(!normalize(a.name).startsWith(raw)) - Number(!normalize(b.name).startsWith(raw)) ||
-        a.name.localeCompare(b.name),
+        usual(a, b),
     )
     .slice(0, found.length ? 3 : 6)
     .map((r) => ({ kind: "place", group: "Restaurants", id: r.id, label: r.name, detail: [r.cuisine, r.area].filter(Boolean).join(" · ") }));

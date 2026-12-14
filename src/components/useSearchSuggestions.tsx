@@ -1,9 +1,12 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MapPin, Search, Star, Utensils, Wallet, type LucideIcon } from "lucide-react";
-import { buildSuggestions, type Searchable, type Suggestion } from "@/lib/search";
+import { buildSuggestions, filterBySearch, type Searchable, type Suggestion } from "@/lib/search";
+import { trackAd } from "@/lib/ads";
+import { useVisitorLocation } from "@/lib/visitorLocation";
+import { useSponsored } from "./useSponsored";
 
 const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   area: { icon: MapPin, tone: "bg-accent text-accent-foreground" },
@@ -49,13 +52,32 @@ export function useSearchSuggestions({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
 
-  const suggestions = useMemo(() => (open ? buildSuggestions(restaurants, query) : []), [open, restaurants, query]);
+  const here = useVisitorLocation();
+
+  // A paid suggestion only appears when its restaurant matches what was typed.
+  const matching = useMemo(
+    () => new Set((query.trim() ? filterBySearch(restaurants, query) : restaurants).map((r) => r.id)),
+    [restaurants, query],
+  );
+  const [ad] = useSponsored("restaurant_card", { among: matching });
+
+  const organic = useMemo(() => (open ? buildSuggestions(restaurants, query, here) : []), [open, restaurants, query, here]);
+  const suggestions: Suggestion[] =
+    open && ad?.place
+      ? [{ kind: "place", group: "Sponsored", id: ad.place.id, label: ad.place.name, detail: ad.title === ad.place.name ? "" : ad.title, adId: ad.id }, ...organic]
+      : organic;
   const showing = open && suggestions.length > 0;
+  const shownAd = showing ? suggestions[0].kind === "place" && suggestions[0].adId : undefined;
+
+  useEffect(() => {
+    if (shownAd) trackAd(shownAd, "impression");
+  }, [shownAd]);
 
   function choose(suggestion: Suggestion) {
     setOpen(false);
     setActive(-1);
     (document.activeElement as HTMLElement | null)?.blur();
+    if (suggestion.kind === "place" && suggestion.adId) trackAd(suggestion.adId, "click");
     if (suggestion.kind === "place") router.push(`/restaurant/${suggestion.id}`);
     else onSearch(suggestion.query);
   }
@@ -109,7 +131,7 @@ export function useSearchSuggestions({
         const chips = !query.trim() && s.group === "By cuisine";
         const chipsStart = chips && newGroup;
         return (
-          <div key={s.kind === "place" ? s.id : s.query} role="presentation" className={chips ? "inline-block" : undefined}>
+          <div key={s.kind === "place" ? (s.adId ?? s.id) : s.query} role="presentation" className={chips ? "inline-block" : undefined}>
             {newGroup && (
               <p
                 className={`block px-4 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground ${

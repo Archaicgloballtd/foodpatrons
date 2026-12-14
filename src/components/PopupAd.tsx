@@ -1,54 +1,40 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { getAdsForSlot } from "@/lib/ads";
-import type { Ad } from "@/lib/adSlots";
+import { trackAd } from "@/lib/ads";
 import { HAS_ACCOUNT_KEY, PROMPT_SEEN_KEY, readFlag } from "@/lib/signupNudge";
+import { useSponsored } from "./useSponsored";
 
 const SEEN_KEY = "fp_popup_seen";
-
-function trackAdEvent(adId: string, eventType: "impression" | "click") {
-  fetch("/api/track-ad", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ adId, eventType }),
-    keepalive: true,
-  }).catch(() => {});
-}
+const BUTTON = "mt-4 inline-block rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90";
 
 export default function PopupAd() {
-  const [ad, setAd] = useState<Ad | null>(null);
+  const [ad] = useSponsored("home_popup");
   const [visible, setVisible] = useState(false);
+  const adId = ad?.id;
 
   useEffect(() => {
-    if (sessionStorage.getItem(SEEN_KEY)) return;
+    if (!adId || sessionStorage.getItem(SEEN_KEY)) return;
     // A first visit belongs to the sign-up pop-up; never stack two on top of each other.
     if (!readFlag(HAS_ACCOUNT_KEY) && !readFlag(PROMPT_SEEN_KEY)) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    getAdsForSlot("home_popup").then((ads) => {
-      if (cancelled || ads.length === 0) return;
-      setAd(ads[0]);
-      timer = setTimeout(() => {
-        if (!cancelled) {
-          setVisible(true);
-          trackAdEvent(ads[0].id, "impression");
-        }
-      }, 1500);
-    });
-
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, []);
+    const timer = setTimeout(() => {
+      setVisible(true);
+      trackAd(adId, "impression");
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [adId]);
 
   function handleClose() {
     setVisible(false);
     sessionStorage.setItem(SEEN_KEY, "1");
+  }
+
+  function handleClick() {
+    if (adId) trackAd(adId, "click");
+    handleClose();
   }
 
   return (
@@ -67,6 +53,8 @@ export default function PopupAd() {
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.2 }}
             onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-label={`Sponsored: ${ad.title}`}
             className="relative w-full max-w-sm overflow-hidden rounded-3xl bg-card shadow-xl"
           >
             <button
@@ -77,32 +65,24 @@ export default function PopupAd() {
             >
               <X className="h-4 w-4" />
             </button>
-            {ad.image_url && (
+            {ad.image && (
               // eslint-disable-next-line @next/next/no-img-element -- arbitrary admin-provided URLs
-              <img src={ad.image_url} alt={ad.title} className="h-48 w-full object-cover" />
+              <img src={ad.image} alt={ad.title} className="h-48 w-full object-cover" />
             )}
             <div className="p-5">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Sponsored
-              </span>
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Sponsored</span>
               <h3 className="mt-1 text-lg font-bold text-foreground">{ad.title}</h3>
-              {ad.description && (
-                <p className="mt-1 text-sm text-muted-foreground">{ad.description}</p>
-              )}
-              {ad.link_url && (
-                <a
-                  href={ad.link_url}
-                  target="_blank"
-                  rel="noopener noreferrer sponsored"
-                  onClick={() => {
-                    trackAdEvent(ad.id, "click");
-                    handleClose();
-                  }}
-                  className="mt-4 inline-block rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-                >
-                  Learn more
-                </a>
-              )}
+              {ad.subtitle && <p className="mt-1 text-sm text-muted-foreground">{ad.subtitle}</p>}
+              {ad.href &&
+                (ad.href.startsWith("/") ? (
+                  <Link href={ad.href} onClick={handleClick} className={BUTTON}>
+                    View restaurant
+                  </Link>
+                ) : (
+                  <a href={ad.href} target="_blank" rel="noopener noreferrer sponsored" onClick={handleClick} className={BUTTON}>
+                    Learn more
+                  </a>
+                ))}
             </div>
           </motion.div>
         </motion.div>

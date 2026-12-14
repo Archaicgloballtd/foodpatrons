@@ -8,6 +8,10 @@ import { distanceKm, type Restaurant } from "@/lib/restaurants";
 import { formatDistance, watchGrantedLocation, type Coords } from "@/lib/geo";
 import { normalizeArea } from "@/lib/personalization";
 import RestaurantImage from "./RestaurantImage";
+import { comparePlaces } from "@/lib/ranking";
+import { shareLocation } from "@/lib/visitorLocation";
+import { trackAd } from "@/lib/ads";
+import { useSponsored } from "./useSponsored";
 
 const HOW_MANY = 6;
 // Beyond this, calling something "near you" would be misleading.
@@ -39,15 +43,22 @@ export default function NearYou({
 
   const nearest = useMemo(() => {
     if (!location) return [];
+    const usual = comparePlaces(location);
     return restaurants
       .flatMap((r) =>
         r.latitude != null && r.longitude != null && !r.rough_pin
           ? [{ restaurant: r, km: distanceKm(location, { lat: r.latitude, lng: r.longitude }) }]
           : [],
       )
-      .sort((a, b) => a.km - b.km)
+      .sort((a, b) => usual(a.restaurant, b.restaurant))
       .slice(0, HOW_MANY);
   }, [restaurants, location]);
+
+  const [ad] = useSponsored("restaurant_card");
+  const adId = nearest.length > 0 ? ad?.id : undefined;
+  useEffect(() => {
+    if (adId) trackAd(adId, "impression");
+  }, [adId]);
 
   function locate() {
     if (!navigator.geolocation) {
@@ -59,6 +70,7 @@ export default function NearYou({
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setLocating(false);
+        shareLocation({ lat: position.coords.latitude, lng: position.coords.longitude });
         onLocationFound({ lat: position.coords.latitude, lng: position.coords.longitude });
       },
       () => {
@@ -69,7 +81,8 @@ export default function NearYou({
     );
   }
 
-  const farAway = nearest.length > 0 && nearest[0].km > FAR_AWAY_KM;
+  const closest = Math.min(...nearest.map((n) => n.km));
+  const farAway = nearest.length > 0 && closest > FAR_AWAY_KM;
 
   return (
     <section id="near-you" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-8 sm:px-6">
@@ -129,7 +142,7 @@ export default function NearYou({
         <div className="rounded-3xl border border-border bg-card px-5 py-6 text-center">
           <h2 className="text-lg font-bold text-foreground">We&apos;re not near you yet</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            The closest place we list is about {formatDistance(nearest[0].km)} away.
+            The closest place we list is about {formatDistance(closest)} away.
           </p>
           <Link href="/explore" className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">
             Browse all restaurants
@@ -139,9 +152,9 @@ export default function NearYou({
         <div>
           <div className="flex items-end justify-between gap-3">
             <div>
-              <h2 className="text-xl font-extrabold text-foreground sm:text-2xl">Closest to you right now</h2>
+              <h2 className="text-xl font-extrabold text-foreground sm:text-2xl">Best near you right now</h2>
               <p className="text-xs text-muted-foreground">
-                Straight-line distance. Places without an exact map pin are left out. Where we don&apos;t have a restaurant&apos;s own photo, a sample food picture is shown.
+                Ordered by distance, then rating. Straight-line distance. Places without an exact map pin are left out. Where we don&apos;t have a restaurant&apos;s own photo, a sample food picture is shown.
               </p>
             </div>
             {/* Opens Explore with the map already centred on the visitor. */}
@@ -173,7 +186,7 @@ export default function NearYou({
                       transition={{ duration: 0.6, repeat: Infinity, repeatDelay: 0.9 }}
                       className="absolute -top-2.5 left-3 z-10 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-secondary-foreground shadow"
                     >
-                      👋 Closest to you
+                      👋 Top pick near you
                     </motion.span>
                   )}
                   <Link
@@ -206,6 +219,25 @@ export default function NearYou({
               );
             })}
           </div>
+          {/* Paid, and kept apart from the ordered list above. */}
+          {ad?.href && (
+            <Link
+              href={ad.href}
+              onClick={() => trackAd(ad.id, "click")}
+              className="mt-3 flex items-center gap-3 rounded-2xl border border-dashed border-border bg-card p-3 hover:border-primary"
+            >
+              <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                Sponsored
+              </span>
+              <span className="min-w-0 truncate text-sm font-bold text-foreground">{ad.title}</span>
+              {ad.subtitle && <span className="hidden min-w-0 truncate text-xs text-muted-foreground sm:inline">{ad.subtitle}</span>}
+              {location && ad.place?.latitude != null && ad.place.longitude != null && (
+                <span className="ml-auto shrink-0 text-xs font-bold text-foreground">
+                  {formatDistance(distanceKm(location, { lat: ad.place.latitude, lng: ad.place.longitude }))}
+                </span>
+              )}
+            </Link>
+          )}
         </div>
       )}
     </section>

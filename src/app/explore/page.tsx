@@ -1,7 +1,6 @@
 import Navbar from "@/components/Navbar";
 import ExploreExperience from "@/components/ExploreExperience";
 import Footer from "@/components/Footer";
-import AdSlotList from "@/components/AdSlotList";
 import { getCachedRestaurants } from "@/lib/restaurantsCache";
 import { filtersFromParams } from "@/lib/filters";
 
@@ -33,9 +32,6 @@ export default async function ExplorePage({
           initialZone={text(params.zone) ?? null}
           initialSpot={text(params.spot) ?? null}
           showMeOnArrival={text(params.near) === "1"}
-          topAd={<AdSlotList slot="explore_top" />}
-          sidebarAd={<AdSlotList slot="sidebar" />}
-          cardAd={<AdSlotList slot="restaurant_card" />}
         />
       </main>
       <Footer />

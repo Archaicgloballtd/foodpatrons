@@ -9,6 +9,7 @@ import { IdeaRow, IdeaSides, useSearchIdeas } from "./SearchIdeas";
 import { useSearchSuggestions } from "./useSearchSuggestions";
 import { useSearchAttention } from "./useSearchAttention";
 import { useSession } from "@/lib/auth";
+import { shareLocation } from "@/lib/visitorLocation";
 import type { Restaurant } from "@/lib/restaurants";
 
 type LocationStatus = "idle" | "loading" | "success" | "error";
@@ -58,10 +59,9 @@ export default function Hero({
     setLocationStatus("loading");
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        onLocationFound({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        });
+        const here = { lat: position.coords.latitude, lng: position.coords.longitude };
+        shareLocation(here);
+        onLocationFound(here);
         setLocationStatus("success");
         // The nearby picks pop in right below, so bring them into view.
         document.getElementById("near-you")?.scrollIntoView({ behavior: "smooth", block: "start" });

@@ -5,6 +5,8 @@ import { Tag } from "lucide-react";
 import type { Restaurant } from "@/lib/restaurants";
 import RestaurantCard from "./RestaurantCard";
 import EmptyState from "./EmptyState";
+import { comparePlaces } from "@/lib/ranking";
+import { useVisitorLocation } from "@/lib/visitorLocation";
 
 const DISCOUNT_TIERS = [
   { key: 0, label: "Any %" },
@@ -23,6 +25,7 @@ export default function OffersExperience({
 }) {
   const [minDiscount, setMinDiscount] = useState(0);
   const [cuisine, setCuisine] = useState("All");
+  const here = useVisitorLocation();
 
   const offerRestaurants = useMemo(() => restaurants.filter((r) => r.offer), [restaurants]);
 
@@ -35,8 +38,8 @@ export default function OffersExperience({
     return offerRestaurants
       .filter((r) => cuisine === "All" || r.cuisine === cuisine)
       .filter((r) => minDiscount === 0 || (r.offer?.discount_percent ?? 0) >= minDiscount)
-      .sort((a, b) => (b.offer?.discount_percent ?? -1) - (a.offer?.discount_percent ?? -1));
-  }, [offerRestaurants, cuisine, minDiscount]);
+      .sort(comparePlaces(here));
+  }, [offerRestaurants, cuisine, minDiscount, here]);
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">

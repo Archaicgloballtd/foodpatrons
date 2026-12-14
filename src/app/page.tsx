@@ -11,9 +11,9 @@ export default async function Home() {
     <div className="flex flex-1 flex-col">
       <Navbar />
       <main className="flex-1">
-        <HomeExperience restaurants={restaurants} bannerAd={<AdSlotList slot="home_banner" className="w-full" />} />
+        <HomeExperience restaurants={restaurants} />
       </main>
-      <Footer adSlot={<AdSlotList slot="footer" />} />
+      <Footer adSlot={<AdSlotList slot="footer" wrapperClassName="mx-auto mb-6 max-w-md" />} />
     </div>
   );
 }

@@ -10,11 +10,19 @@ import { Store } from "lucide-react";
 import { banglaName } from "@/lib/banglaNames";
 import { mealTime, type MealTime } from "@/lib/searchIdeas";
 import type { Restaurant } from "@/lib/restaurants";
+import { comparePlaces } from "@/lib/ranking";
+import { useVisitorLocation } from "@/lib/visitorLocation";
+import { trackAd } from "@/lib/ads";
+import type { Coords } from "@/lib/geo";
+import { useSponsored } from "./useSponsored";
 
-type Bubble = { key: string; label: string; emoji: string | null; href: string };
+type Bubble = { key: string; label: string; emoji: string | null; href: string; adId?: string };
 
 const SPOTS = 12; // six down each side
 const SWAP_MS = 2200;
+// With a known location, restaurant names are drawn from this many of the best nearby.
+const NEARBY_POOL = 30;
+const SPONSORED_SPOT = 1;
 // Every third bubble is a restaurant; the rest are things to eat.
 const isPlaceSpot = (i: number) => i % 3 === 1;
 
@@ -37,14 +45,16 @@ const PLACES = [
   { top: "85%", inset: 0.18, tilt: 3 },
 ];
 
-function pool(time: MealTime, restaurants: Restaurant[]): { foods: Bubble[]; places: Bubble[] } {
+function pool(time: MealTime, restaurants: Restaurant[], here: Coords | null): { foods: Bubble[]; places: Bubble[] } {
   const foods = time.ideas.map((i) => ({ key: i.bn, label: i.bn, emoji: i.emoji, href: `/explore?q=${encodeURIComponent(i.q)}` }));
-  const named = restaurants.flatMap((r) => {
+  const ordered = here ? [...restaurants].sort(comparePlaces(here)) : restaurants;
+  const named = ordered.flatMap((r) => {
     const label = r.area ? banglaName(r.name) : null;
     return label ? [{ key: r.id, label, emoji: null, href: `/restaurant/${r.id}`, fits: time.places.test(`${r.name} ${r.cuisine ?? ""}`) }] : [];
   });
   const fitting = named.filter((p) => p.fits);
-  return { foods, places: fitting.length >= SPOTS ? fitting : named };
+  const places = fitting.length >= SPOTS ? fitting : named;
+  return { foods, places: here ? places.slice(0, NEARBY_POOL) : places };
 }
 
 /** A random one that isn't on screen already. */
@@ -60,12 +70,14 @@ export function useSearchIdeas(restaurants: Restaurant[]) {
   const reduceMotion = useReducedMotion();
   // Swapping stops while someone is aiming at a bubble.
   const held = useRef(false);
+  const here = useVisitorLocation();
+  const [ad] = useSponsored("restaurant_card");
 
   useEffect(() => {
     let last = -1;
     function fill() {
       const time = mealTime();
-      const { foods, places } = pool(time, restaurants);
+      const { foods, places } = pool(time, restaurants, here);
       const bubbles: Bubble[] = [];
       for (let i = 0; i < SPOTS; i++) bubbles.push(draw(isPlaceSpot(i) && places.length ? places : foods, bubbles));
       return { time, bubbles };
@@ -77,7 +89,7 @@ export function useSearchIdeas(restaurants: Restaurant[]) {
         let spot = Math.floor(Math.random() * SPOTS);
         if (spot === last) spot = (spot + 1) % SPOTS;
         last = spot;
-        const { foods, places } = pool(now.time, restaurants);
+        const { foods, places } = pool(now.time, restaurants, here);
         const bubbles = [...now.bubbles];
         bubbles[spot] = draw(isPlaceSpot(spot) && places.length ? places : foods, bubbles);
         return { time: now.time, bubbles };
@@ -90,14 +102,29 @@ export function useSearchIdeas(restaurants: Restaurant[]) {
       clearTimeout(first);
       clearInterval(timer);
     };
-  }, [restaurants, reduceMotion]);
+  }, [restaurants, reduceMotion, here]);
 
-  return { ...state, held, reduceMotion };
+  // A paid suggestion takes one restaurant spot and stays there, marked "Ad".
+  const bubbles =
+    ad?.place && state
+      ? state.bubbles.map((b, i) =>
+          i === SPONSORED_SPOT
+            ? { key: ad.id, label: banglaName(ad.place!.name) ?? ad.place!.name, emoji: null, href: `/restaurant/${ad.place!.id}`, adId: ad.id }
+            : b,
+        )
+      : state?.bubbles;
+
+  return { time: state?.time, bubbles, held, reduceMotion };
 }
 
 export type SearchIdeasState = ReturnType<typeof useSearchIdeas>;
 
 function Pill({ bubble, index, ideas, className }: { bubble: Bubble; index: number; ideas: SearchIdeasState; className: string }) {
+  const { adId } = bubble;
+  useEffect(() => {
+    if (adId) trackAd(adId, "impression");
+  }, [adId]);
+
   return (
     <motion.span
       key={bubble.key}
@@ -108,11 +135,17 @@ function Pill({ bubble, index, ideas, className }: { bubble: Bubble; index: numb
     >
       <Link
         href={bubble.href}
+        onClick={adId ? () => trackAd(adId, "click") : undefined}
         lang="bn"
         className={`pointer-events-auto flex items-center gap-1.5 rounded-full font-bold shadow-lg ring-2 ring-white transition-transform hover:scale-110 ${COLOURS[index % COLOURS.length]} ${className}`}
       >
         {bubble.emoji ? <span aria-hidden="true">{bubble.emoji}</span> : <Store aria-hidden="true" className="h-[1em] w-[1em] shrink-0" />}
         <span className="truncate">{bubble.label}</span>
+        {adId && (
+          <span lang="en" className="shrink-0 rounded bg-black/55 px-1 text-[10px] font-bold uppercase leading-4 text-white">
+            Ad
+          </span>
+        )}
       </Link>
     </motion.span>
   );

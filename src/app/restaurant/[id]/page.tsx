@@ -9,27 +9,31 @@ import TrackRecentlyViewed from "@/components/TrackRecentlyViewed";
 import { getRestaurantById, type Restaurant } from "@/lib/restaurants";
 import { getCachedRestaurants } from "@/lib/restaurantsCache";
 import { normalizeArea } from "@/lib/personalization";
+import { comparePlaces } from "@/lib/ranking";
 
 function firstCuisine(cuisine: string | null): string {
   return cuisine?.split(/[,&/]/)[0]?.trim().toLowerCase() ?? "";
 }
 
-// Same neighborhood first, then same cuisine, photos breaking ties — enough
-// context that someone who liked this place has an obvious next click.
+// Same neighborhood first, then same cuisine; within those, the usual order of
+// distance (from this restaurant) and rating.
 function pickSimilar(current: Restaurant, all: Restaurant[]): Restaurant[] {
   const area = normalizeArea(current.area).toLowerCase();
   const cuisine = firstCuisine(current.cuisine);
+  const usual = comparePlaces(
+    current.latitude !== null && current.longitude !== null ? { lat: current.latitude, lng: current.longitude } : null,
+  );
 
   return all
     .filter((r) => r.id !== current.id)
     .map((r) => {
       const sameArea = !!area && normalizeArea(r.area).toLowerCase() === area;
       const sameCuisine = !!cuisine && firstCuisine(r.cuisine) === cuisine;
-      const score = (sameArea ? 3 : 0) + (sameCuisine ? 2 : 0) + (r.cover_image_url || r.image_url ? 1 : 0);
+      const score = (sameArea ? 3 : 0) + (sameCuisine ? 2 : 0);
       return { r, score, relevant: sameArea || sameCuisine };
     })
     .filter((s) => s.relevant)
-    .sort((a, b) => b.score - a.score || a.r.name.localeCompare(b.r.name))
+    .sort((a, b) => b.score - a.score || usual(a.r, b.r))
     .slice(0, 3)
     .map((s) => s.r);
 }

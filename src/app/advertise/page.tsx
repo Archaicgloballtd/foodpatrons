@@ -23,6 +23,10 @@ export default function AdvertisePage() {
           Put your restaurant in front of people actively looking for where to eat. Pick a placement, request it
           from your restaurant dashboard, and we&apos;ll confirm payment and activate it.
         </p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Paid placements are always marked &quot;Sponsored&quot;. They never change the order of results, which is by
+          distance and rating.
+        </p>
 
         <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border border-border bg-card p-4">

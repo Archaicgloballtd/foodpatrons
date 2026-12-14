@@ -8,7 +8,7 @@ export default function Footer({ adSlot }: { adSlot?: ReactNode }) {
   return (
     <footer className="relative bg-gradient-to-b from-white to-accent/50 px-6 py-10 text-center text-sm text-muted-foreground">
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-brand-sunny via-primary via-40% to-brand-purple" />
-      {adSlot && <div className="mx-auto mb-6 max-w-md">{adSlot}</div>}
+      {adSlot}
       <div className="mb-8">
         <NewsletterSignup />
       </div>

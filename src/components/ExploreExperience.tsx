@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { MapPin, Search, Sparkles, Star, ArrowDownAZ, SlidersHorizontal, Wallet, X } from "lucide-react";
 import type { Restaurant } from "@/lib/restaurants";
 import { distanceKm } from "@/lib/restaurants";
@@ -11,7 +11,10 @@ import EmptyState from "./EmptyState";
 import LazyMount from "./LazyMount";
 import MeetupsStrip from "./MeetupsStrip";
 import { useSearchSuggestions } from "./useSearchSuggestions";
-import { byRating, filterBySearch, parseSearch } from "@/lib/search";
+import { filterBySearch, parseSearch } from "@/lib/search";
+import { comparePlaces } from "@/lib/ranking";
+import { shareLocation } from "@/lib/visitorLocation";
+import AdSlotList from "./AdSlotList";
 import { askLocationQuietly, watchGrantedLocation } from "@/lib/geo";
 import { CUISINE_BY_KEY } from "@/lib/cuisines";
 import {
@@ -47,9 +50,6 @@ const SORT_VALUES = SORT_OPTIONS.map((o) => o.value);
 export default function ExploreExperience({
   restaurants,
   error,
-  topAd,
-  sidebarAd,
-  cardAd,
   initialCategory = "All",
   initialQuery = "",
   initialFilters = NO_FILTERS,
@@ -60,9 +60,6 @@ export default function ExploreExperience({
 }: {
   restaurants: Restaurant[];
   error: string | null;
-  topAd?: ReactNode;
-  sidebarAd?: ReactNode;
-  cardAd?: ReactNode;
   initialCategory?: string;
   initialQuery?: string;
   initialFilters?: Filters;
@@ -141,31 +138,29 @@ export default function ExploreExperience({
         ? distanceKm(userLocation, { lat: r.latitude, lng: r.longitude })
         : Number.MAX_VALUE;
 
+    // Distance then rating is the order everywhere; see lib/ranking.
+    const usual = comparePlaces(userLocation);
+
     if (sortBy === "rating") {
-      sorted.sort(byRating);
+      sorted.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || usual(a, b));
     } else if (sortBy === "name") {
       sorted.sort((a, b) => a.name.localeCompare(b.name));
     } else if (sortBy === "price") {
       // Cheapest band first; places with no price listed go last.
       const band = (r: Restaurant) => (r.price_range ? r.price_range.length : 9);
-      sorted.sort((a, b) => band(a) - band(b) || a.name.localeCompare(b.name));
+      sorted.sort((a, b) => band(a) - band(b) || usual(a, b));
     } else if (sortBy === "distance" && userLocation) {
-      sorted.sort((a, b) => away(a) - away(b));
-    } else if (sortBy === "recommended") {
-      // Admin-featured spots always lead, whatever category is selected.
-      // Behind those, nearest-to-you wins once we know where "you" is —
-      // otherwise it falls back to the rating-sorted order from the DB.
-      sorted.sort((a, b) => {
-        const featuredDiff = (a.is_featured ? 0 : 1) - (b.is_featured ? 0 : 1);
-        if (featuredDiff !== 0) return featuredDiff;
-        return away(a) - away(b);
-      });
+      sorted.sort((a, b) => away(a) - away(b) || usual(a, b));
+    } else {
+      sorted.sort(usual);
     }
 
     return sorted;
   }, [narrowed, userLocation, sortBy]);
 
   const ratedCount = filtered.filter((r) => r.rating).length;
+  // A sponsored card is only offered when its restaurant is among the results.
+  const resultIds = useMemo(() => new Set(filtered.map((r) => r.id)), [filtered]);
 
   // One removable chip per choice that's switched on.
   const activeChips: { id: string; label: string; remove: () => void }[] = [
@@ -253,6 +248,7 @@ export default function ExploreExperience({
         });
         setLocationStatus("success");
         setLocateTick((tick) => tick + 1);
+        shareLocation({ lat: position.coords.latitude, lng: position.coords.longitude });
         // Bring the map into view so the move is seen.
         mapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
         // Away from the chosen area, keeping it would leave an empty map around them.
@@ -403,7 +399,7 @@ export default function ExploreExperience({
       </div>
 
       <div className="mx-auto w-full max-w-6xl flex-1 px-4 pb-10 sm:px-6">
-        {topAd && <div className="mt-4">{topAd}</div>}
+        <AdSlotList slot="explore_top" wrapperClassName="mt-4" />
 
         {leftArea && (
           <p role="status" className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-accent px-4 py-3 text-sm font-semibold text-accent-foreground">
@@ -577,7 +573,7 @@ export default function ExploreExperience({
                 {filtered.slice(0, visibleCount).map((restaurant, i) => (
                   <Fragment key={restaurant.id}>
                     <RestaurantCard restaurant={restaurant} distanceKm={getDistance(restaurant)} />
-                    {cardAd && i === 2 && cardAd}
+                    {i === 2 && <AdSlotList slot="restaurant_card" among={resultIds} />}
                   </Fragment>
                 ))}
               </div>
@@ -596,7 +592,7 @@ export default function ExploreExperience({
           )}
         </div>
 
-        {sidebarAd && <div className="mt-6">{sidebarAd}</div>}
+        <AdSlotList slot="sidebar" wrapperClassName="mt-6" />
       </div>
 
       {panelOpen && (
