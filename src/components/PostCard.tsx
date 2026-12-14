@@ -1,5 +1,6 @@
 "use client";
 
+import { pictureFit } from "@/lib/pictureFit";
 import { useState } from "react";
 import Link from "next/link";
 import { Heart, MessageCircle, Trash2, Send, MapPin, BadgeCheck } from "lucide-react";
@@ -114,7 +115,12 @@ export default function PostCard({
       {restaurantPhoto && (
         <Link href={`/restaurant/${post.restaurants!.id}`} className="block">
           {/* eslint-disable-next-line @next/next/no-img-element -- real restaurant photo already used elsewhere without a domain allowlist */}
-          <img src={restaurantPhoto} alt={post.restaurants!.name} className="h-48 w-full object-cover" />
+          <img
+            src={restaurantPhoto}
+            alt={post.restaurants!.name}
+            style={pictureFit(restaurantPhoto).style}
+            className={`h-48 w-full ${pictureFit(restaurantPhoto).className}`}
+          />
         </Link>
       )}
       <div className="flex items-start gap-3 p-4">

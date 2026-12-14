@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAll } from "@/lib/fetchAll";
 import { useEffect, useState } from "react";
 import { BellRing, X, Check, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -61,7 +62,7 @@ export default function AdminApplications() {
         .from("restaurant_applications")
         .select("id, user_id, restaurant_name, contact_phone, message, status, admin_note, created_at, restaurant_id")
         .order("created_at", { ascending: false }),
-      supabase.from("restaurants").select("id, name").order("name"),
+      fetchAll((from, to) => supabase.from("restaurants").select("id, name").order("name").order("id").range(from, to)),
     ]);
     const apps = (appsRes.data as Application[]) ?? [];
     setApplications(apps);

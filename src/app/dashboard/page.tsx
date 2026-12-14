@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAll } from "@/lib/fetchAll";
 import { useEffect, useState } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -29,7 +30,7 @@ function DashboardContent() {
     async function load() {
       if (!user) return;
       if (profile?.role === "admin") {
-        const { data } = await supabase.from("restaurants").select("id, name").order("name");
+        const { data } = await fetchAll((from, to) => supabase.from("restaurants").select("id, name").order("name").order("id").range(from, to));
         setRestaurants(data ?? []);
       } else {
         const { data } = await supabase

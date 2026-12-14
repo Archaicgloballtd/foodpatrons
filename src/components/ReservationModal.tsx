@@ -1,5 +1,6 @@
 "use client";
 
+import { pictureFit } from "@/lib/pictureFit";
 import { useState } from "react";
 import { CheckCircle2, MapPin, Minus, Plus, UtensilsCrossed } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -125,7 +126,12 @@ export default function ReservationModal({
         <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted">
           {restaurantImage ? (
             // eslint-disable-next-line @next/next/no-img-element -- arbitrary hotlinked URLs, no domain allowlist for MVP
-            <img src={restaurantImage} alt={restaurantName} className="h-full w-full object-cover" />
+            <img
+              src={restaurantImage}
+              alt={restaurantName}
+              style={pictureFit(restaurantImage).style}
+              className={`h-full w-full ${pictureFit(restaurantImage).className}`}
+            />
           ) : (
             <UtensilsCrossed className="h-5 w-5 text-primary/60" />
           )}

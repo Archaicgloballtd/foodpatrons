@@ -1,3 +1,4 @@
+import { fetchAll } from "@/lib/fetchAll";
 import { supabase } from "@/lib/supabase";
 import { roughPinIds } from "@/lib/geo";
 
@@ -60,18 +61,21 @@ export async function getRestaurants(): Promise<{
   restaurants: Restaurant[];
   error: string | null;
 }> {
-  const first = await supabase
-    .from("restaurants")
-    .select(RESTAURANT_SELECT)
-    .order("rating", { ascending: false, nullsFirst: false });
+  const list = (fields: string) =>
+    fetchAll((from, to) =>
+      supabase
+        .from("restaurants")
+        .select(fields)
+        .order("rating", { ascending: false, nullsFirst: false })
+        .order("id")
+        .range(from, to),
+    );
+  const first = await list(RESTAURANT_SELECT);
   let data: RestaurantRow[] | null = first.data as RestaurantRow[] | null;
   let error = first.error;
 
   if (error && isMissingTagsColumn(error.message)) {
-    const retry = await supabase
-      .from("restaurants")
-      .select(RESTAURANT_SELECT_NO_TAGS)
-      .order("rating", { ascending: false, nullsFirst: false });
+    const retry = await list(RESTAURANT_SELECT_NO_TAGS);
     data = retry.data as RestaurantRow[] | null;
     error = retry.error;
   }

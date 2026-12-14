@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAll } from "@/lib/fetchAll";
 import { useEffect, useMemo, useState } from "react";
 import { Search, ShieldCheck, Store, User as UserIcon } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -36,7 +37,7 @@ export default function AdminUsers() {
     setLoading(true);
     const [profilesRes, restaurantsRes, staffRes] = await Promise.all([
       supabase.from("profiles").select("id, full_name, email, role, created_at").order("created_at", { ascending: false }),
-      supabase.from("restaurants").select("id, name").order("name"),
+      fetchAll((from, to) => supabase.from("restaurants").select("id, name").order("name").order("id").range(from, to)),
       supabase.from("restaurant_staff").select("user_id, restaurant_id"),
     ]);
 

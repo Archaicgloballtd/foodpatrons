@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAll } from "@/lib/fetchAll";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -40,11 +41,14 @@ export default function AdminRestaurants() {
   const [editing, setEditing] = useState<string | null | undefined>(undefined);
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase
-      .from("restaurants")
-      .select("id, name, cuisine, area, address, latitude, cover_image_url, image_url, status, is_approved, is_featured")
-      .order("name")
-      .limit(2000);
+    const { data, error } = await fetchAll((from, to) =>
+      supabase
+        .from("restaurants")
+        .select("id, name, cuisine, area, address, latitude, cover_image_url, image_url, status, is_approved, is_featured")
+        .order("name")
+        .order("id")
+        .range(from, to),
+    );
     if (error) setError(error.message);
     else {
       setRows(data as Row[]);

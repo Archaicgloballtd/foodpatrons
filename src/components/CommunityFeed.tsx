@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAll } from "@/lib/fetchAll";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Send, MessagesSquare, MapPin, Search, X } from "lucide-react";
@@ -37,11 +38,9 @@ export default function CommunityFeed({ topics }: { topics: Topic[] }) {
 
   useEffect(() => {
     if (!restaurantPickerOpen || restaurantsLoaded) return;
-    supabase
-      .from("restaurants")
-      .select("id, name, area, cuisine")
-      .order("name")
-      .then(({ data }) => {
+    fetchAll((from, to) =>
+      supabase.from("restaurants").select("id, name, area, cuisine").order("name").order("id").range(from, to),
+    ).then(({ data }) => {
         setRestaurantOptions((data as RestaurantOption[]) ?? []);
         setRestaurantsLoaded(true);
       });

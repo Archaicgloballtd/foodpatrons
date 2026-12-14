@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAll } from "@/lib/fetchAll";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
@@ -36,9 +37,13 @@ export default function AdminDataGaps() {
 
   useEffect(() => {
     async function load() {
-      const { data, error } = await supabase
-        .from("restaurants")
-        .select("id, name, area, phone, opening_hours, price_range, cover_image_url, image_url, description");
+      const { data, error } = await fetchAll((from, to) =>
+        supabase
+          .from("restaurants")
+          .select("id, name, area, phone, opening_hours, price_range, cover_image_url, image_url, description")
+          .order("id")
+          .range(from, to),
+      );
       if (error) {
         setError(error.message);
       } else {

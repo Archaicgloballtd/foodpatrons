@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAll } from "@/lib/fetchAll";
 import { useEffect, useState } from "react";
 import { Trash2, ExternalLink } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -62,7 +63,7 @@ export default function AdminEvents() {
         .from("events")
         .select("id, title, description, event_date, event_time, area, venue_name, source_url, source_label")
         .order("event_date", { ascending: false }),
-      supabase.from("restaurants").select("id, name").order("name"),
+      fetchAll((from, to) => supabase.from("restaurants").select("id, name").order("name").order("id").range(from, to)),
     ]);
     setEvents((eventsRes.data as AdminEvent[]) ?? []);
     setRestaurants((restaurantsRes.data as RestaurantOption[]) ?? []);

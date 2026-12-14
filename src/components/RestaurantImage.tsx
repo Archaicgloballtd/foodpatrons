@@ -3,6 +3,7 @@
 import { useState } from "react";
 import CuisineArt from "./CuisineArt";
 import { restaurantPhoto, type PhotoSubject } from "@/lib/foodKind";
+import { pictureFit } from "@/lib/pictureFit";
 
 /**
  * A restaurant's picture, filling its parent. Uses the real photo when there is
@@ -27,6 +28,8 @@ export default function RestaurantImage({
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const { src, isSample } = restaurantPhoto(restaurant, width);
 
+  const fit = pictureFit(src);
+
   if (src === failedSrc) {
     return (
       <CuisineArt cuisine={restaurant.cuisine} name={restaurant.name} area={restaurant.area} compact={compact} />
@@ -46,7 +49,8 @@ export default function RestaurantImage({
         ref={(img) => {
           if (img?.complete && img.naturalWidth === 0 && img.loading !== "lazy") setFailedSrc(src);
         }}
-        className={`h-full w-full bg-muted object-cover ${className}`}
+        style={fit.style}
+        className={`h-full w-full ${fit.className} ${className}`}
       />
       {isSample && !compact && <SampleTag className={`absolute ${tagClassName}`} />}
     </>

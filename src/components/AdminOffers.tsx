@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAll } from "@/lib/fetchAll";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
@@ -59,7 +60,7 @@ export default function AdminOffers() {
             "id, restaurant_id, title, discount_label, discount_percent, is_active, ends_at, restaurants(name)",
           )
           .order("created_at", { ascending: false }),
-        supabase.from("restaurants").select("id, name").order("name"),
+        fetchAll((from, to) => supabase.from("restaurants").select("id, name").order("name").order("id").range(from, to)),
       ]);
       if (offersResult.error) throw offersResult.error;
       setOffers(offersResult.data as unknown as AdminOffer[]);

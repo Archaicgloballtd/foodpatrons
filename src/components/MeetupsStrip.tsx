@@ -1,5 +1,6 @@
 "use client";
 
+import { pictureFit } from "@/lib/pictureFit";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PartyPopper, Users, Clock, UtensilsCrossed } from "lucide-react";
@@ -43,7 +44,12 @@ export default function MeetupsStrip() {
               <div className="h-24 w-full bg-muted">
                 {image ? (
                   // eslint-disable-next-line @next/next/no-img-element -- real restaurant photo, no domain allowlist for MVP
-                  <img src={image} alt={party.restaurants?.name ?? ""} className="h-full w-full object-cover" />
+                  <img
+                    src={image}
+                    alt={party.restaurants?.name ?? ""}
+                    style={pictureFit(image).style}
+                    className={`h-full w-full ${pictureFit(image).className}`}
+                  />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center">
                     <UtensilsCrossed className="h-6 w-6 text-primary/40" />

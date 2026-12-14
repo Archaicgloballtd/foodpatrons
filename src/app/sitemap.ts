@@ -1,3 +1,4 @@
+import { fetchAll } from "@/lib/fetchAll";
 import type { MetadataRoute } from "next";
 import { supabase } from "@/lib/supabase";
 
@@ -5,7 +6,7 @@ const BASE_URL = "https://www.foodpatrons.com";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [restaurants, posts] = await Promise.all([
-    supabase.from("restaurants").select("id"),
+    fetchAll((from, to) => supabase.from("restaurants").select("id").order("id").range(from, to)),
     supabase.from("blog_posts").select("slug, published_at").eq("is_published", true),
   ]);
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAll } from "@/lib/fetchAll";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Store, User as UserIcon, Clock, CheckCircle2, XCircle, Search, Check } from "lucide-react";
@@ -110,10 +111,9 @@ function LoginPageInner() {
   useEffect(() => {
     if (mode !== "signup" || accountType !== "restaurant" || claimMode !== "existing" || restaurantsLoaded) return;
     async function loadRestaurants() {
-      const { data } = await supabase
-        .from("restaurants")
-        .select("id, name, area, cuisine")
-        .order("name");
+      const { data } = await fetchAll((from, to) =>
+        supabase.from("restaurants").select("id, name, area, cuisine").order("name").order("id").range(from, to),
+      );
       setRestaurantOptions((data as RestaurantOption[]) ?? []);
       setRestaurantsLoaded(true);
     }
