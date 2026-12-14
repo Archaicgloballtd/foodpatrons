@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { MapPin, Search, Sparkles, Compass } from "lucide-react";
-import CategoryChips from "./CategoryChips";
+import { NumeralRow, NumeralSides } from "./BanglaNumerals";
 import { useSearchSuggestions } from "./useSearchSuggestions";
 import { useSearchAttention } from "./useSearchAttention";
 import { useSession } from "@/lib/auth";
@@ -15,7 +15,7 @@ type LocationStatus = "idle" | "loading" | "success" | "error";
 
 // Keeps white text readable on top of the photo without needing a heavy
 // overlay (which is what hid the faces before).
-const TEXT_SHADOW = "[text-shadow:0_1px_10px_rgba(11, 16, 41,0.55)]";
+const TEXT_SHADOW = "[text-shadow:0_1px_10px_rgba(11,16,41,0.55)]";
 
 export default function Hero({
   onLocationFound,
@@ -89,7 +89,7 @@ export default function Hero({
   return (
     // Generous top padding on purpose: the group photo's faces sit at the top
     // of the backdrop, and the heading starts below them instead of over them.
-    <section className="relative overflow-x-clip border-b border-border bg-[linear-gradient(90deg,#c46245,#232a6e_35%,#232a6e_65%,#e87c37)] px-4 pb-0 pt-44 text-center sm:px-6 sm:pt-52">
+    <section className="relative overflow-x-clip border-b border-border bg-[#f57224] bg-[linear-gradient(90deg,#f26a2a_28%,#2c2a6e_40%,#2c2a6e_60%,#f9801f_72%)] px-4 pb-0 pt-44 text-center sm:px-6 sm:pt-52">
       {/* Brand poster as the hero backdrop. The file is pre-cropped to just
           the group photo (the poster's own headline and app-store badges are
           cut off) so it stays clean at any screen width. */}
@@ -100,12 +100,16 @@ export default function Hero({
         className="absolute inset-0 mx-auto max-w-[1600px] bg-cover bg-no-repeat saturate-[0.92] min-[1601px]:[mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]"
         style={{ backgroundImage: "url(/brand/hero-people-hd.webp)", backgroundPosition: "center 6%" }}
       />
-      {/* Light at the top so the faces read clearly, deepening toward the
-          text and search bar so they stay legible. */}
+      {/* Shade only behind the words and search bar, so both ends stay bright. */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-b from-transparent via-secondary/25 to-secondary/75"
+        className="absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(ellipse 38rem 68% at 50% 68%, rgb(50 31 99 / 0.82), rgb(50 31 99 / 0.55) 55%, transparent)",
+        }}
       />
+      <NumeralSides />
 
       <div className="relative">
         <motion.span
@@ -200,10 +204,8 @@ export default function Hero({
           </p>
         )}
 
-        {/* Food-type chips — each opens Explore filtered to that food, and
-            Explore orders results nearest-first once it knows where you are. */}
-        <div className="mx-auto mt-7 max-w-4xl pb-12 sm:pb-16">
-          <CategoryChips wrap />
+        <div className="mx-auto mt-6 max-w-4xl pb-10 sm:pb-28">
+          <NumeralRow />
         </div>
       </div>
     </section>

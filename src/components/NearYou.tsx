@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowRight, MapPin, Tag } from "lucide-react";
+import { Map as MapIcon, MapPin, Tag } from "lucide-react";
 import { distanceKm, type Restaurant } from "@/lib/restaurants";
 import { formatDistance, watchGrantedLocation, type Coords } from "@/lib/geo";
 import { normalizeArea } from "@/lib/personalization";
@@ -144,12 +144,14 @@ export default function NearYou({
                 Straight-line distance. Places without an exact map pin are left out. Where we don&apos;t have a restaurant&apos;s own photo, a sample food picture is shown.
               </p>
             </div>
+            {/* Opens Explore with the map already centred on the visitor. */}
             <Link
-              href="/explore"
-              className="flex shrink-0 items-center gap-1 text-sm font-semibold text-primary hover:underline"
+              href="/explore?near=1"
+              aria-label="See more on a map around you"
+              className="flex shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground shadow-md transition-transform hover:bg-primary/90 active:scale-95"
             >
+              <MapIcon className="h-4 w-4" />
               See more
-              <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

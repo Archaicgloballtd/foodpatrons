@@ -12,7 +12,7 @@ import LazyMount from "./LazyMount";
 import MeetupsStrip from "./MeetupsStrip";
 import { useSearchSuggestions } from "./useSearchSuggestions";
 import { byRating, filterBySearch, parseSearch } from "@/lib/search";
-import { watchGrantedLocation } from "@/lib/geo";
+import { askLocationQuietly, watchGrantedLocation } from "@/lib/geo";
 import { CUISINE_BY_KEY } from "@/lib/cuisines";
 import {
   BUDGETS,
@@ -56,6 +56,7 @@ export default function ExploreExperience({
   initialSort = null,
   initialZone = null,
   initialSpot = null,
+  showMeOnArrival = false,
 }: {
   restaurants: Restaurant[];
   error: string | null;
@@ -68,6 +69,8 @@ export default function ExploreExperience({
   initialSort?: string | null;
   initialZone?: string | null;
   initialSpot?: string | null;
+  /** Arrived from a "See more" map button: go to the visitor and show the map. */
+  showMeOnArrival?: boolean;
 }) {
   const [userLocation, setUserLocation] = useState<Coords | null>(null);
   const [locateTick, setLocateTick] = useState(0);
@@ -272,16 +275,29 @@ export default function ExploreExperience({
     );
   }
 
-  // Use the location straight away only if the visitor has already allowed it.
-  // Otherwise wait for a tap: asking on arrival showed an error to anyone who said no.
-  useEffect(
-    () =>
-      watchGrantedLocation((location) => {
-        setUserLocation(location);
-        setLocationStatus("success");
-      }),
-    [],
-  );
+  // The map opens around the visitor. Someone looking up a particular area or
+  // search isn't asked; anyone who says no sees no error, just the city.
+  const browsingAround = !initialQuery && initialFilters.areas.length === 0;
+  useEffect(() => {
+    const found = (location: Coords) => {
+      setUserLocation(location);
+      setLocationStatus("success");
+    };
+    const stopWatching = watchGrantedLocation(found);
+    const stopAsking = browsingAround && !showMeOnArrival ? askLocationQuietly(found) : undefined;
+    return () => {
+      stopWatching();
+      stopAsking?.();
+    };
+  }, [browsingAround, showMeOnArrival]);
+
+  useEffect(() => {
+    if (!showMeOnArrival) return;
+    const timer = setTimeout(() => handleUseMyLocation(true));
+    return () => clearTimeout(timer);
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showMeOnArrival]);
 
   return (
     <div className="flex flex-1 flex-col">

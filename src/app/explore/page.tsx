@@ -32,6 +32,7 @@ export default async function ExplorePage({
           initialSort={text(params.sort) ?? null}
           initialZone={text(params.zone) ?? null}
           initialSpot={text(params.spot) ?? null}
+          showMeOnArrival={text(params.near) === "1"}
           topAd={<AdSlotList slot="explore_top" />}
           sidebarAd={<AdSlotList slot="sidebar" />}
           cardAd={<AdSlotList slot="restaurant_card" />}

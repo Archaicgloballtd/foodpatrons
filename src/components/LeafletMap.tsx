@@ -22,14 +22,15 @@ import ClaimOfferModal from "./ClaimOfferModal";
 const DEFAULT_CENTER = { lat: 23.8103, lng: 90.4125 }; // Dhaka, Bangladesh fallback
 // From this zoom in, every restaurant gets its own pin.
 const SPLIT_ZOOM = 16;
-// "Near me" opens at street level. A device that can only place you roughly
-// (common on laptops) gets a wider view, with a note saying so.
-const NEAR_ZOOM = 17;
-const ROUGH_ZOOM = 14;
+// "Near me" opens right around the visitor. A device that can only place you
+// roughly (common on laptops) gets a slightly wider view, with a note saying so.
+const NEAR_ZOOM = 18;
+const ROUGH_ZOOM = 16;
 const ROUGH_METRES = 1000;
 // A chosen area never opens wider than this; a chosen part of one, closer still.
 const AREA_ZOOM = 15;
 const PART_ZOOM = 16;
+const AREA_MAX_ZOOM = 17;
 
 const pinCache = new Map<string, L.DivIcon>();
 
@@ -95,10 +96,10 @@ function centreOnVisitor(map: L.Map, me: Coords, restaurants: LocatedRestaurant[
     return;
   }
   map.setView(me, NEAR_ZOOM, { animate: false });
-  // Step back once if street level would show hardly anything.
+  // Step back once if that close would show hardly anything.
   const bounds = map.getBounds();
   const shown = restaurants.filter((r) => bounds.contains([r.latitude, r.longitude])).length;
-  if (shown < 5) map.setView(me, NEAR_ZOOM - 1, { animate: false });
+  if (shown < 3) map.setView(me, NEAR_ZOOM - 1, { animate: false });
 }
 
 // Moves the existing map instead of recreating it. A chosen area comes first,
@@ -135,7 +136,7 @@ function MapViewController({
         }
         const fit = map.getBoundsZoom(bounds, false, L.point(40, 40));
         const least = focus.tight ? PART_ZOOM : AREA_ZOOM;
-        map.setView(bounds.getCenter(), Math.min(NEAR_ZOOM, Math.max(least, fit)), { animate: false });
+        map.setView(bounds.getCenter(), Math.min(AREA_MAX_ZOOM, Math.max(least, fit)), { animate: false });
       }),
     // Only move when what's being shown changes, not on every re-render.
     // eslint-disable-next-line react-hooks/exhaustive-deps

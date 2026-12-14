@@ -39,6 +39,26 @@ export function watchGrantedLocation(onFound: (location: Coords) => void): () =>
   };
 }
 
+/**
+ * Asks for the location on a page that is mainly a map. The browser shows its
+ * prompt if it has never been answered; a "no" is left alone, with no error.
+ */
+export function askLocationQuietly(onFound: (location: Coords) => void): () => void {
+  if (!navigator.geolocation) return () => {};
+  let cancelled = false;
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      if (!cancelled)
+        onFound({ lat: position.coords.latitude, lng: position.coords.longitude, accuracy: position.coords.accuracy });
+    },
+    () => {},
+    { timeout: 10000, maximumAge: 300000 },
+  );
+  return () => {
+    cancelled = true;
+  };
+}
+
 // This many places on one identical point means it's a stand-in (usually the
 // centre of the area), not where any of them actually are.
 const SHARED_POINT_LIMIT = 3;
