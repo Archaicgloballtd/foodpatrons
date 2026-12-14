@@ -25,6 +25,13 @@ export default function Footer({ adSlot }: { adSlot?: ReactNode }) {
         <p className="text-primary">Find restaurant deals and book tables in Dhaka.</p>
       </div>
       <p className="mt-4">© {new Date().getFullYear()} foodpatrons. All rights reserved.</p>
+      <p className="mt-1 text-xs">
+        Some restaurant details ©{" "}
+        <a href="https://www.openstreetmap.org/copyright" className="underline hover:text-foreground">
+          OpenStreetMap contributors
+        </a>
+        .
+      </p>
       <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs">
         <Link href="/about" className="text-muted-foreground underline hover:text-foreground">
           About
