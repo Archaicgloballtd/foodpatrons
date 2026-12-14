@@ -4,6 +4,9 @@ import { supabase } from "@/lib/supabase";
 
 const BASE_URL = "https://www.foodpatrons.com";
 
+// Rebuilt hourly, so restaurants added later reach search engines without a deploy.
+export const revalidate = 3600;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [restaurants, posts] = await Promise.all([
     fetchAll((from, to) => supabase.from("restaurants").select("id").order("id").range(from, to)),
